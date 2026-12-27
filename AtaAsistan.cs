@@ -1,0 +1,368 @@
+// Ata Asistan - Designed by atakajmer
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+class Toast : Form {
+  protected override bool ShowWithoutActivation { get { return true; } }
+  protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x08000088; return p; } }
+}
+
+class App : Form {
+  const string Version = "1.0.0";
+  const string Repo = "goodfour32-jpg/ata-asistan";
+  const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+  delegate IntPtr Hook(int n, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, Hook h, IntPtr mod, uint thread);
+  [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int n, IntPtr w, IntPtr l);
+  [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
+  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
+  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint t);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int ToUnicodeEx(uint vk, uint sc, byte[] state, StringBuilder buf, int size, uint flags, IntPtr hkl);
+  [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
+  [StructLayout(LayoutKind.Sequential)] struct MOUSE { public int x, y; public uint data, flags, time; public IntPtr extra; }
+  [StructLayout(LayoutKind.Sequential)] struct KEY { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
+  [StructLayout(LayoutKind.Explicit)] struct UNION { [FieldOffset(0)] public MOUSE m; [FieldOffset(0)] public KEY k; }
+  [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public UNION u; }
+
+  static readonly CultureInfo tr = new CultureInfo("tr-TR");
+  static readonly Dictionary<string,string> words = new Dictionary<string,string>();
+  static readonly string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AtaAsistan");
+  static Mutex mutex;
+
+  // ---- Düzeltme kuralları ----
+  static void LoadWords(string text) {
+    foreach (string line in text.Split('\n')) {
+      string[] p = line.Trim().TrimStart('\uFEFF').Split(new char[] {'='}, 2);
+      if (p.Length == 2 && p[0].Trim() != "" && p[1].Trim() != "") words[p[0].Trim().ToLower(tr)] = p[1].Trim();
+    }
+  }
+  static void ReloadWords() {
+    words.Clear();
+    Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("kelimeler.txt");
+    if (s != null) using (StreamReader r = new StreamReader(s, Encoding.UTF8)) LoadWords(r.ReadToEnd());
+    string own = Path.Combine(dir, "kelimeler.txt");
+    if (File.Exists(own)) LoadWords(File.ReadAllText(own, Encoding.UTF8));
+  }
+  static string Cap(string s) { return s.Substring(0,1).ToUpper(tr) + s.Substring(1); }
+  static string FixWord(string w) {
+    string low = w.ToLower(tr), r;
+    if (!words.TryGetValue(low, out r)) {
+      Match m = Regex.Match(low, "^(\\p{L}{3,}?)(mısın|misin|musun|müsün|mısınız|misiniz|musunuz|müsünüz|mıyım|miyim|muyum|müyüm)$");
+      if (m.Success && !Regex.IsMatch(low, "^(resmi|samimi|cami)") && !Regex.IsMatch(m.Groups[1].Value, "^(bil|gel|git)$"))
+        r = m.Groups[1].Value + " " + m.Groups[2].Value;
+      else if (low.Contains("mktay") || low.Contains("mktey")) r = low.Replace("mktay", "maktay").Replace("mktey", "mektey");
+    }
+    if (r == null) return w;
+    return char.IsUpper(w[0]) ? Cap(r) : r;
+  }
+  static string FixLine(string line) {
+    string t = line.Trim();
+    if (t == "" || Regex.IsMatch(t, "https?:|www\\.|@")) return line;
+    t = Regex.Replace(t, "[ \\t]+", " ");
+    t = Regex.Replace(t, "\\p{L}+", m => FixWord(m.Value));
+    t = Regex.Replace(t, " ([,.;:!?])", "$1");
+    t = Regex.Replace(t, "([,;!?])(?=\\p{L})", "$1 ");
+    t = Regex.Replace(t, "^([Mm]erhaba|[Ss]elam|[Gg]ünaydın)(?= )", "$1,");
+    t = Regex.Replace(t, "([Nn]asılsın(ız)?)(?= \\p{L})", "$1?");
+    t = Regex.Replace(t, "(?<!\\p{L})(\\p{L}{2,}) (bey|hanım)(?!\\p{L})", m =>
+      Regex.IsMatch(m.Groups[1].Value.ToLower(tr), "^(bir|bu|şu|ve|her|hangi|sayın|değerli|genç|yaşlı)$")
+        ? m.Value : Cap(m.Groups[1].Value) + " " + Cap(m.Groups[2].Value));
+    if (char.IsLetter(t[t.Length-1]))
+      t += Regex.IsMatch(t.ToLower(tr), "(^| )(m[ıiuü](s[ıiuü]n([ıiuü]z)?|y[ıiuü][mz])?|nasılsın(ız)?|neden|niye|mıdır|midir|mudur|acaba)$") ? "?" : ".";
+    return Regex.Replace(t, "(^|[.!?…] )(\\p{L})", m => m.Groups[1].Value + m.Groups[2].Value.ToUpper(tr));
+  }
+  static string Fix(string text) {
+    string[] lines = text.Replace("\r\n", "\n").Split('\n');
+    for (int i = 0; i < lines.Length; i++) lines[i] = FixLine(lines[i]);
+    return string.Join("\r\n", lines);
+  }
+
+  // ---- Anlık düzeltme ----
+  Hook keyHook, mouseHook;
+  StringBuilder word = new StringBuilder();
+  bool start, ended;
+  IntPtr window;
+  void Reset() { word.Length = 0; start = false; ended = false; }
+  static bool Down(int k) { return (GetAsyncKeyState(k) & 0x8000) != 0; }
+  static void Add(List<INPUT> list, ushort vk, ushort ch) {
+    for (int up = 0; up < 2; up++) {
+      INPUT i = new INPUT(); i.type = 1; i.u.k.vk = vk; i.u.k.scan = ch;
+      i.u.k.flags = (uint)((vk == 0 ? 4 : 0) | (up == 1 ? 2 : 0));
+      list.Add(i);
+    }
+  }
+  bool Replace(string suffix, bool enter) {
+    if (word.Length == 0) return false;
+    string old = word.ToString(), neu = FixWord(old);
+    if (start) neu = Cap(neu);
+    if (old == neu) return false;
+    List<INPUT> list = new List<INPUT>();
+    for (int i = 0; i < old.Length; i++) Add(list, 8, 0);
+    foreach (char c in neu + suffix) Add(list, 0, c);
+    if (enter) Add(list, 13, 0);
+    SendInput((uint)list.Count, list.ToArray(), Marshal.SizeOf(typeof(INPUT)));
+    return true;
+  }
+  IntPtr OnMouse(int n, IntPtr w, IntPtr l) {
+    int msg = (int)w;
+    if (n >= 0 && (msg == 0x201 || msg == 0x204 || msg == 0x207)) Reset();
+    return CallNextHookEx(IntPtr.Zero, n, w, l);
+  }
+  IntPtr OnKey(int n, IntPtr w, IntPtr l) {
+    try {
+      if (n >= 0 && ((int)w == 0x100 || (int)w == 0x104) && (Marshal.ReadInt32(l, 8) & 0x10) == 0
+          && Handle_((uint)Marshal.ReadInt32(l), (uint)Marshal.ReadInt32(l, 4))) return (IntPtr)1;
+    } catch { Reset(); }
+    return CallNextHookEx(IntPtr.Zero, n, w, l);
+  }
+  bool Handle_(uint vk, uint sc) {
+    if (!live.Checked || (vk >= 0xA0 && vk <= 0xA5) || (vk >= 0x10 && vk <= 0x12) || vk == 0x14) return false;
+    IntPtr now = GetForegroundWindow();
+    if (now != window) { Reset(); window = now; }
+    if (ContainsFocus) return false;
+    bool altGr = Down(0xA5);
+    if (Down(0x5B) || (!altGr && (Down(0x11) || Down(0x12)))) { Reset(); return false; }
+    if (vk == 8) { if (word.Length > 0) word.Length--; else Reset(); return false; }
+    if (vk == 13) { bool sent = !Down(0x10) && Replace("", true); Reset(); start = true; return sent; }
+    byte[] state = new byte[256];
+    if (Down(0x10)) state[0x10] = 0x80;
+    if (Control.IsKeyLocked(Keys.CapsLock)) state[0x14] = 1;
+    if (altGr) { state[0x11] = 0x80; state[0x12] = 0x80; }
+    StringBuilder buf = new StringBuilder(8);
+    if (ToUnicodeEx(vk, sc, state, buf, 8, 4, GetKeyboardLayout(GetWindowThreadProcessId(now, IntPtr.Zero))) != 1) { Reset(); return false; }
+    char c = buf[0];
+    if (char.IsLetter(c)) { word.Append(c); ended = false; return false; }
+    if (" .,!?;:".IndexOf(c) < 0) { Reset(); return false; }
+    bool had = word.Length > 0, done = Replace(c.ToString(), false);
+    word.Length = 0;
+    if (had) start = false;
+    if (".!?".IndexOf(c) >= 0) ended = true;
+    else if (c == ' ') { if (ended) start = true; }
+    else ended = false;
+    return done;
+  }
+
+  // ---- Insert ile düzeltme ----
+  static string Copy() {
+    SendKeys.SendWait("^c");
+    for (int n = 0; n < 8 && !Clipboard.ContainsText(); n++) Thread.Sleep(50);
+    return Clipboard.GetText();
+  }
+  void FixSelection() {
+    if (ContainsFocus) { input.Text = Fix(input.Text); return; }
+    string old = null;
+    try {
+      while (Down(0x2D)) Thread.Sleep(30);
+      if (Clipboard.ContainsText()) old = Clipboard.GetText();
+      Clipboard.Clear();
+      string text = Copy();
+      if (text == "") { SendKeys.SendWait("^a"); Thread.Sleep(100); text = Copy(); }
+      if (text.Trim() == "") { Say("Düzeltilecek metin bulunamadı."); return; }
+      if (text.Length > 5000) { Say("En fazla 5000 karakter seçin."); return; }
+      Say("Düzeltiliyor...");
+      Clipboard.SetText(Fix(text));
+      SendKeys.SendWait("^v");
+      Thread.Sleep(400);
+    } catch (Exception ex) { Say(ex.Message); }
+    finally { try { if (!string.IsNullOrEmpty(old)) Clipboard.SetText(old); } catch { } Reset(); }
+  }
+  protected override void WndProc(ref Message m) {
+    if (m.Msg == 0x0312) FixSelection();
+    base.WndProc(ref m);
+  }
+
+  // ---- Arayüz ----
+  Toast toast;
+  System.Windows.Forms.Timer toastTimer = new System.Windows.Forms.Timer();
+  NotifyIcon tray;
+  CheckBox live;
+  TextBox input;
+  bool quitting;
+
+  void Say(string text) {
+    if (toast != null) toast.Dispose();
+    Rectangle a = Screen.PrimaryScreen.WorkingArea;
+    toast = new Toast { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, ShowInTaskbar = false,
+      Size = new Size(320, 80), BackColor = Color.RoyalBlue, Location = new Point(a.Right - 332, a.Bottom - 92) };
+    toast.Controls.Add(new Label { Text = "Ata Asistan\n" + text, Dock = DockStyle.Fill, ForeColor = Color.White, TextAlign = ContentAlignment.MiddleCenter });
+    toast.Show(); toast.Refresh();
+    toastTimer.Stop(); toastTimer.Start();
+  }
+  static T Put<T>(Control parent, string text, int x, int y, int w, int h) where T : Control, new() {
+    T c = new T(); c.Text = text; c.SetBounds(x, y, w, h); parent.Controls.Add(c); return c;
+  }
+  static TextBox Box(Control p, int y, int h) {
+    TextBox t = Put<TextBox>(p, "", 10, y, 492, h); t.Multiline = true; t.Height = h; t.ScrollBars = ScrollBars.Vertical; t.MaxLength = 0; return t;
+  }
+  static void Button_(Control p, string text, int x, Action click) {
+    Put<Button>(p, text, x, 328, 110, 32).Click += delegate { try { click(); } catch (Exception ex) { MessageBox.Show(ex.Message, "Ata Asistan"); } };
+  }
+  void CopyText(string s) { if (s != "") { Clipboard.SetText(s); Say("Kopyalandı."); } }
+
+  static Icon MakeIcon() {
+    Bitmap b = new Bitmap(32, 32);
+    using (Graphics g = Graphics.FromImage(b))
+    using (Font f = new Font("Segoe UI", 13, FontStyle.Bold, GraphicsUnit.Pixel)) {
+      g.Clear(Color.RoyalBlue);
+      StringFormat c = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip };
+      g.DrawString("ATA", f, Brushes.White, new RectangleF(0, 0, 32, 32), c);
+    }
+    return Icon.FromHandle(b.GetHicon());
+  }
+
+  App() {
+    Text = "Ata Asistan " + Version; ClientSize = new Size(520, 400); Icon = MakeIcon(); Font = new Font("Segoe UI", 10);
+    StartPosition = FormStartPosition.CenterScreen; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false;
+    TabControl tabs = new TabControl { Dock = DockStyle.Fill }; Controls.Add(tabs);
+    TabPage p1 = new TabPage("Metin düzelt"), p2 = new TabPage("Hazır yanıtlar"), p3 = new TabPage("Kendi kelimelerim"), p4 = new TabPage("Ayarlar");
+    tabs.TabPages.AddRange(new TabPage[] { p1, p2, p3, p4 });
+
+    input = Box(p1, 10, 310);
+    Button_(p1, "Düzelt", 10, () => input.Text = Fix(input.Text));
+    Button_(p1, "Kopyala", 128, () => CopyText(input.Text));
+
+    string replyFile = Path.Combine(dir, "yanitlar.txt");
+    ListBox list = Put<ListBox>(p2, "", 10, 10, 492, 180); list.HorizontalScrollbar = true;
+    if (File.Exists(replyFile)) foreach (string s in File.ReadAllLines(replyFile, Encoding.UTF8)) if (s != "") list.Items.Add(s);
+    TextBox reply = Box(p2, 198, 120);
+    list.SelectedIndexChanged += delegate { if (list.SelectedItem != null) reply.Text = list.SelectedItem.ToString().Replace(" ¶ ", "\r\n"); };
+    Action save = () => { List<string> all = new List<string>(); foreach (object o in list.Items) all.Add(o.ToString()); File.WriteAllLines(replyFile, all.ToArray(), Encoding.UTF8); };
+    Button_(p2, "Ekle", 10, () => { if (reply.Text.Trim() != "") { list.Items.Add(reply.Text.Trim().Replace("\r\n", " ¶ ")); save(); } });
+    Button_(p2, "Sil", 128, () => { if (list.SelectedIndex >= 0) { list.Items.RemoveAt(list.SelectedIndex); save(); } });
+    Button_(p2, "Kopyala", 246, () => CopyText(reply.Text));
+
+    string wordFile = Path.Combine(dir, "kelimeler.txt");
+    TextBox own = Box(p3, 10, 310);
+    if (File.Exists(wordFile)) own.Text = File.ReadAllText(wordFile, Encoding.UTF8);
+    Button_(p3, "Kaydet", 10, () => { File.WriteAllText(wordFile, own.Text, Encoding.UTF8); ReloadWords(); Say("Kaydedildi."); });
+
+    live = Put<CheckBox>(p4, "Yazarken anlık düzeltme", 16, 20, 300, 28); live.Checked = true;
+    CheckBox auto = Put<CheckBox>(p4, "Bilgisayar açılınca başlat", 16, 56, 300, 28);
+    using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey)) auto.Checked = k.GetValue("AtaAsistan") != null;
+    auto.CheckedChanged += delegate {
+      using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey)) {
+        if (auto.Checked) k.SetValue("AtaAsistan", "\"" + Application.ExecutablePath + "\""); else k.DeleteValue("AtaAsistan", false);
+      }
+    };
+    Put<Button>(p4, "Güncellemeleri denetle", 16, 100, 220, 32).Click += delegate { CheckUpdate(true); };
+    Put<Label>(p4, "Sürüm " + Version + "\nInsert: metni düzeltir\nDesigned by atakajmer", 16, 150, 300, 70);
+
+    ContextMenuStrip menu = new ContextMenuStrip();
+    Action open = () => { Show(); WindowState = FormWindowState.Normal; Activate(); };
+    menu.Items.Add("Ana pencere", null, delegate { open(); });
+    ToolStripMenuItem item = new ToolStripMenuItem("Anlık düzeltme") { Checked = true, CheckOnClick = true };
+    item.CheckedChanged += delegate { live.Checked = item.Checked; };
+    live.CheckedChanged += delegate { item.Checked = live.Checked; };
+    menu.Items.Add(item);
+    menu.Items.Add("Çıkış", null, delegate { Quit(); });
+    tray = new NotifyIcon { Icon = Icon, Text = "Ata Asistan", ContextMenuStrip = menu, Visible = true };
+    tray.DoubleClick += delegate { open(); };
+    FormClosing += (s, e) => { if (!quitting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
+    toastTimer.Interval = 2500; toastTimer.Tick += delegate { toastTimer.Stop(); if (toast != null) toast.Hide(); };
+
+    IntPtr h = Handle;
+    if (!RegisterHotKey(h, 1, 0x4000, 0x2D)) MessageBox.Show("Insert tuşu başka bir program tarafından kullanılıyor.", "Ata Asistan");
+    keyHook = OnKey; mouseHook = OnMouse;
+    IntPtr mod = GetModuleHandle(null);
+    if (SetWindowsHookEx(13, keyHook, mod, 0) == IntPtr.Zero) MessageBox.Show("Anlık düzeltme başlatılamadı.", "Ata Asistan");
+    SetWindowsHookEx(14, mouseHook, mod, 0);
+  }
+  void Quit() { quitting = true; tray.Visible = false; Application.Exit(); }
+
+  void Shortcut() {
+    string ico = Path.Combine(dir, "ata.ico");
+    MemoryStream ms = new MemoryStream();
+    MakeIcon().ToBitmap().Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+    using (BinaryWriter b = new BinaryWriter(File.Create(ico))) {
+      b.Write(new byte[] {0,0,1,0,1,0,32,32,0,0,1,0,32,0}); b.Write((int)ms.Length); b.Write(22); b.Write(ms.ToArray());
+    }
+    Type t = Type.GetTypeFromProgID("WScript.Shell");
+    string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Ata Asistan.lnk");
+    object link = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, Activator.CreateInstance(t), new object[] { path });
+    link.GetType().InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { Application.ExecutablePath });
+    link.GetType().InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { ico });
+    link.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
+  }
+
+  // ---- Güncelleme (GitHub Releases) ----
+  static WebClient Client() { WebClient w = new WebClient(); w.Headers.Add("User-Agent", "AtaAsistan"); w.Encoding = Encoding.UTF8; return w; }
+  bool updating;
+  void CheckUpdate(bool manual) {
+    if (updating) return;
+    updating = true;
+    WebClient w = Client();
+    w.DownloadStringCompleted += (s, e) => {
+      try {
+        string json = e.Result;
+        string latest = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"v([0-9.]+)\"").Groups[1].Value;
+        if (new System.Version(latest) <= new System.Version(Version)) { updating = false; if (manual) Say("Uygulama güncel."); return; }
+        if (MessageBox.Show("Yeni sürüm var: " + latest + "\nŞimdi güncellensin mi?", "Ata Asistan", MessageBoxButtons.YesNo) != DialogResult.Yes) { updating = false; return; }
+        Download(latest);
+      } catch (Exception) { updating = false; if (manual) Say("Güncelleme denetlenemedi."); }
+    };
+    w.DownloadStringAsync(new Uri("https://api.github.com/repos/" + Repo + "/releases/latest"));
+  }
+  void Download(string v) {
+    string exe = Application.ExecutablePath, tmp = exe + ".new", url = "https://github.com/" + Repo + "/releases/download/v" + v + "/AtaAsistan.exe";
+    WebClient w = Client();
+    w.DownloadFileCompleted += (s, e) => {
+      try {
+        if (e.Error != null) throw e.Error;
+        string expected = Client().DownloadString(url + ".sha256").Trim().ToLowerInvariant(), actual;
+        using (SHA256 sha = SHA256.Create()) using (FileStream f = File.OpenRead(tmp)) actual = BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
+        if (expected != actual) throw new Exception("İndirilen dosya doğrulanamadı.");
+        File.Delete(exe + ".old");
+        File.Move(exe, exe + ".old");
+        try { File.Move(tmp, exe); } catch { File.Move(exe + ".old", exe); throw; }
+        mutex.Dispose();
+        Process.Start(exe);
+        Quit();
+      } catch (Exception ex) { updating = false; MessageBox.Show("Güncelleme başarısız: " + ex.Message, "Ata Asistan"); }
+    };
+    Say("Güncelleme indiriliyor...");
+    w.DownloadFileAsync(new Uri(url), tmp);
+  }
+
+  static void Splash() {
+    using (Form f = new Form { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.CenterScreen, Size = new Size(420, 160), BackColor = Color.FromArgb(17, 24, 39), TopMost = true }) {
+      f.Controls.Add(new Label { Text = "Ata Asistan\n\nDesigned by atakajmer", Dock = DockStyle.Fill, ForeColor = Color.White, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 14) });
+      f.Show(); f.Refresh(); Thread.Sleep(2000);
+    }
+  }
+
+  [STAThread] static void Main() {
+    Application.EnableVisualStyles();
+    bool first;
+    mutex = new Mutex(true, "TurkceAsistan_atakajmer", out first);
+    if (!first) { MessageBox.Show("Uygulama zaten çalışıyor. Saatin yanındaki ATA simgesine bakın.", "Ata Asistan"); return; }
+    try {
+      ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+      Directory.CreateDirectory(dir);
+      try { File.Delete(Application.ExecutablePath + ".old"); } catch { }
+      ReloadWords();
+      Splash();
+      App app = new App();
+      try { app.Shortcut(); } catch { }
+      app.Say("Hazır. Düzeltmek için Insert tuşuna basın.");
+      app.CheckUpdate(false);
+      Application.Run();
+    } catch (Exception ex) { MessageBox.Show("Başlatma hatası: " + ex.Message, "Ata Asistan"); }
+  }
+}
