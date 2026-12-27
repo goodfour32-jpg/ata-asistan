@@ -21,7 +21,7 @@ class Toast : Form {
 }
 
 class App : Form {
-  const string Version = "1.0.0";
+  const string Version = "1.0.1";
   const string Repo = "goodfour32-jpg/ata-asistan";
   const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -64,9 +64,13 @@ class App : Form {
   static string FixWord(string w) {
     string low = w.ToLower(tr), r;
     if (!words.TryGetValue(low, out r)) {
-      Match m = Regex.Match(low, "^(\\p{L}{3,}?)(mısın|misin|musun|müsün|mısınız|misiniz|musunuz|müsünüz|mıyım|miyim|muyum|müyüm)$");
-      if (m.Success && !Regex.IsMatch(low, "^(resmi|samimi|cami)") && !Regex.IsMatch(m.Groups[1].Value, "^(bil|gel|git)$"))
+      Match m = Regex.Match(low, "^(\\p{L}{3,}?)(m[ıiuü]s[ıiuü]n([ıiuü]z)?|m[ıiuü]y[ıiuü][mz])$");
+      Match q = Regex.Match(low, "^(\\p{L}{3,}?)(m[ıiuü](d[ıiuü]r|yd[ıiuü]([mk]|n([ıiuü]z)?)?|ym[ıiuü]ş([ıiuü]z)?)?)$");
+      if (q.Success && !Regex.IsMatch(q.Groups[1].Value, "^(var|yok|değil|hazır|mümkün|tamam|doğru|müsait|uygun|öyle|oldu|geldi|yapıldı)$|(yor|ecek|acak|miş|mış|ir|ır|ur|ür|ar|er)$")) q = Match.Empty;
+      if (q.Success && q.Groups[1].Value == "yir") q = Match.Empty;
+      if (m.Success && !Regex.IsMatch(low, "^(resmi|samimi|cami|daimi)") && !Regex.IsMatch(m.Groups[1].Value, "^(bil|gel|git)$"))
         r = m.Groups[1].Value + " " + m.Groups[2].Value;
+      else if (q.Success) r = q.Groups[1].Value + " " + q.Groups[2].Value;
       else if (low.Contains("mktay") || low.Contains("mktey")) r = low.Replace("mktay", "maktay").Replace("mktey", "mektey");
     }
     if (r == null) return w;
@@ -85,8 +89,17 @@ class App : Form {
       Regex.IsMatch(m.Groups[1].Value.ToLower(tr), "^(bir|bu|şu|ve|her|hangi|sayın|değerli|genç|yaşlı)$")
         ? m.Value : Cap(m.Groups[1].Value) + " " + Cap(m.Groups[2].Value));
     if (char.IsLetter(t[t.Length-1]))
-      t += Regex.IsMatch(t.ToLower(tr), "(^| )(m[ıiuü](s[ıiuü]n([ıiuü]z)?|y[ıiuü][mz])?|nasılsın(ız)?|neden|niye|mıdır|midir|mudur|acaba)$") ? "?" : ".";
+      t += Regex.IsMatch(t.ToLower(tr), "(^| )(m[ıiuü](s[ıiuü]n([ıiuü]z)?|y[ıiuü][mz]|yd[ıiuü]([mk]|n([ıiuü]z)?)?|ym[ıiuü]ş)?|nasılsın(ız)?|neden|niye|mıdır|midir|mudur|acaba)$") ? "?" : ".";
     return Regex.Replace(t, "(^|[.!?…] )(\\p{L})", m => m.Groups[1].Value + m.Groups[2].Value.ToUpper(tr));
+  }
+  static string EndMark(string line) {
+    string[] parts = line.ToLower(tr).Split('.', '!', '?');
+    string t = parts[parts.Length-1].Trim();
+    if (t == "" || !char.IsLetter(line[line.Length-1]) || Regex.IsMatch(line, "https?:|www|@")) return "";
+    bool q = Regex.IsMatch(t, "(^| )(m[ıiuü](s[ıiuü]n([ıiuü]z)?|y[ıiuü][mz]|yd[ıiuü]([mk]|n([ıiuü]z)?)?|ym[ıiuü]ş|d[ıiuü]r)?|nasılsın(ız)?|acaba)$")
+      || (Regex.IsMatch(t, "(^| )(neden|niye|nasıl|kaç)( |$|s)") && !Regex.IsMatch(t, "bil|duğu|düğü|dığı|diği"));
+    if (q) return "?";
+    return t.Contains(" ") ? "." : "";
   }
   static string Fix(string text) {
     string[] lines = text.Replace("\r\n", "\n").Split('\n');
@@ -98,8 +111,10 @@ class App : Form {
   Hook keyHook, mouseHook;
   StringBuilder word = new StringBuilder();
   bool start, ended;
+  StringBuilder line = new StringBuilder();
+  CheckBox caps, punct;
   IntPtr window;
-  void Reset() { word.Length = 0; start = false; ended = false; }
+  void Reset() { word.Length = 0; line.Length = 0; start = false; ended = false; }
   static bool Down(int k) { return (GetAsyncKeyState(k) & 0x8000) != 0; }
   static void Add(List<INPUT> list, ushort vk, ushort ch) {
     for (int up = 0; up < 2; up++) {
@@ -111,7 +126,9 @@ class App : Form {
   bool Replace(string suffix, bool enter) {
     if (word.Length == 0) return false;
     string old = word.ToString(), neu = FixWord(old);
-    if (start) neu = Cap(neu);
+    if (start && caps.Checked) neu = Cap(neu);
+    if (Regex.IsMatch(old.ToLower(tr), "^(www|https?)$")) neu = old.ToLower(CultureInfo.InvariantCulture);
+    line.Length = Math.Max(0, line.Length - old.Length); line.Append(neu);
     if (old == neu) return false;
     List<INPUT> list = new List<INPUT>();
     for (int i = 0; i < old.Length; i++) Add(list, 8, 0);
@@ -135,12 +152,36 @@ class App : Form {
   bool Handle_(uint vk, uint sc) {
     if (!live.Checked || (vk >= 0xA0 && vk <= 0xA5) || (vk >= 0x10 && vk <= 0x12) || vk == 0x14) return false;
     IntPtr now = GetForegroundWindow();
-    if (now != window) { Reset(); window = now; }
+    if (now != window) { Reset(); window = now; start = true; }
     if (ContainsFocus) return false;
     bool altGr = Down(0xA5);
     if (Down(0x5B) || (!altGr && (Down(0x11) || Down(0x12)))) { Reset(); return false; }
-    if (vk == 8) { if (word.Length > 0) word.Length--; else Reset(); return false; }
-    if (vk == 13) { bool sent = !Down(0x10) && Replace("", true); Reset(); start = true; return sent; }
+    if (vk == 8) {
+      if (line.Length == 0) { Reset(); return false; }
+      line.Length--;
+      if (word.Length > 0) word.Length--;
+      else { string left = line.ToString().TrimEnd(); start = left == "" || ".!?".IndexOf(left[left.Length-1]) >= 0; }
+      return false;
+    }
+    if (vk == 13) {
+      bool sent = false;
+      if (!Down(0x10)) {
+        string old = word.ToString();
+        string neu = old == "" ? "" : FixWord(old);
+        if (start && caps.Checked && neu != "") neu = Cap(neu);
+        string full = line.ToString(0, Math.Max(0, line.Length - old.Length)) + neu;
+        string mark = punct.Checked && full != "" ? EndMark(full) : "";
+        if (old != neu || mark != "") {
+          List<INPUT> keys = new List<INPUT>();
+          if (old != neu) for (int i = 0; i < old.Length; i++) Add(keys, 8, 0);
+          foreach (char ch in (old != neu ? neu : "") + mark) Add(keys, 0, ch);
+          Add(keys, 13, 0);
+          SendInput((uint)keys.Count, keys.ToArray(), Marshal.SizeOf(typeof(INPUT)));
+          sent = true;
+        }
+      }
+      Reset(); start = true; return sent;
+    }
     byte[] state = new byte[256];
     if (Down(0x10)) state[0x10] = 0x80;
     if (Control.IsKeyLocked(Keys.CapsLock)) state[0x14] = 1;
@@ -148,12 +189,22 @@ class App : Form {
     StringBuilder buf = new StringBuilder(8);
     if (ToUnicodeEx(vk, sc, state, buf, 8, 4, GetKeyboardLayout(GetWindowThreadProcessId(now, IntPtr.Zero))) != 1) { Reset(); return false; }
     char c = buf[0];
-    if (char.IsLetter(c)) { word.Append(c); ended = false; return false; }
+    if (char.IsLetter(c)) {
+      bool big = caps.Checked && start && word.Length == 0 && char.IsLower(c);
+      if (big) {
+        c = char.ToUpper(c, tr);
+        List<INPUT> one = new List<INPUT>(); Add(one, 0, c);
+        SendInput((uint)one.Count, one.ToArray(), Marshal.SizeOf(typeof(INPUT)));
+      }
+      word.Append(c); line.Append(c); ended = false; return big;
+    }
     if (" .,!?;:".IndexOf(c) < 0) { Reset(); return false; }
     bool had = word.Length > 0, done = Replace(c.ToString(), false);
+    bool shortened = c == '.' && Regex.IsMatch(word.ToString().ToLower(tr), "^(vb|vs|örn|bkz|dr|sn|no)$");
+    line.Append(c);
     word.Length = 0;
     if (had) start = false;
-    if (".!?".IndexOf(c) >= 0) ended = true;
+    if (".!?".IndexOf(c) >= 0) ended = !shortened;
     else if (c == ' ') { if (ended) start = true; }
     else ended = false;
     return done;
@@ -261,8 +312,10 @@ class App : Form {
         if (auto.Checked) k.SetValue("AtaAsistan", "\"" + Application.ExecutablePath + "\""); else k.DeleteValue("AtaAsistan", false);
       }
     };
-    Put<Button>(p4, "Güncellemeleri denetle", 16, 100, 220, 32).Click += delegate { CheckUpdate(true); };
-    Put<Label>(p4, "Sürüm " + Version + "\nInsert: metni düzeltir\nDesigned by atakajmer", 16, 150, 300, 70);
+    caps = Put<CheckBox>(p4, "Cümle başı büyük harf", 16, 92, 300, 28); caps.Checked = true;
+    punct = Put<CheckBox>(p4, "Enter'da cümle sonu noktalaması", 16, 128, 300, 28); punct.Checked = true;
+    Put<Button>(p4, "Güncellemeleri denetle", 16, 172, 220, 32).Click += delegate { CheckUpdate(true); };
+    Put<Label>(p4, "Sürüm " + Version + "\nInsert: metni düzeltir\nDesigned by atakajmer", 16, 220, 300, 70);
 
     ContextMenuStrip menu = new ContextMenuStrip();
     Action open = () => { Show(); WindowState = FormWindowState.Normal; Activate(); };
