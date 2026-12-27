@@ -1,0 +1,28 @@
+name: EXE derle ve yayinla
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Derle
+        shell: powershell
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /out:AtaAsistan.exe /resource:kelimeler.txt,kelimeler.txt /r:System.Windows.Forms.dll /r:System.Drawing.dll AtaAsistan.cs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          (Get-FileHash AtaAsistan.exe -Algorithm SHA256).Hash | Set-Content AtaAsistan.exe.sha256
+      - name: Yayinla
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = [regex]::Match((Get-Content AtaAsistan.cs -Raw), 'const string Version = "([0-9.]+)"').Groups[1].Value
+          gh release view "v$v" 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Host "v$v zaten yayinda"; exit 0 }
+          gh release create "v$v" AtaAsistan.exe AtaAsistan.exe.sha256 --title "Ata Asistan $v" --notes "Ata Asistan $v"
+          exit $LASTEXITCODE
