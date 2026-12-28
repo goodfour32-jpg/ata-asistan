@@ -202,7 +202,7 @@ class Mic : Button {
 }
 
 class App : Form {
-  const string Version = "1.6.0";
+  const string Version = "2.0.0";
   const string Repo = "goodfour32-jpg/ata-asistan";
   const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -296,7 +296,7 @@ class App : Form {
   static readonly Dictionary<string,string> cfg = new Dictionary<string,string>(), cuts = new Dictionary<string,string>();
   const string DefaultCuts = "selam=Selamlar, sizlere nasıl yardımcı olabilirim?\r\nbekle=Kontrol sağlıyorum, lütfen kısa bir süre bekleyiniz.\r\ntsk=Bizi tercih ettiğiniz için teşekkür ederiz.\r\niyigun=İyi günler dileriz.";
   static string Get(string k, string d) { string v; return cfg.TryGetValue(k, out v) ? v : d; }
-  static bool On(string k) { return Get(k, "1") == "1"; }
+  static bool On(string k) { return Get(k, k == "onizle" || k == "tikbuyuk" ? "0" : "1") == "1"; }
   static void Set(string k, string v) { cfg[k] = v; SaveCfg(); }
   static void SaveCfg() {
     List<string> l = new List<string>(); foreach (var p in cfg) l.Add(p.Key + "=" + p.Value);
@@ -441,7 +441,7 @@ class App : Form {
   }
   IntPtr OnMouse(int n, IntPtr w, IntPtr l) {
     int msg = (int)w;
-    if (n >= 0 && (msg == 0x201 || msg == 0x204 || msg == 0x207)) { Reset(); start = true; }
+    if (n >= 0 && (msg == 0x201 || msg == 0x204 || msg == 0x207)) { Reset(); start = On("tikbuyuk"); }
     return CallNextHookEx(IntPtr.Zero, n, w, l);
   }
   IntPtr OnKey(int n, IntPtr w, IntPtr l) {
@@ -454,7 +454,7 @@ class App : Form {
   bool Handle_(uint vk, uint sc) {
     if (!live.Checked || (vk >= 0xA0 && vk <= 0xA5) || (vk >= 0x10 && vk <= 0x12) || vk == 0x14) return false;
     IntPtr now = GetForegroundWindow();
-    if (now != window) { Reset(); start = true; window = now; excluded = Excluded(now); UpdateIcon(); }
+    if (now != window) { Reset(); start = On("tikbuyuk"); window = now; excluded = Excluded(now); UpdateIcon(); }
     if (excluded) return false;
     if (ContainsFocus) return false;
     bool altGr = Down(0xA5);
@@ -664,7 +664,7 @@ class App : Form {
 
   static Icon MakeIcon(Color color) {
     using (Bitmap b = new Bitmap(32, 32)) {
-      using (Graphics g = Graphics.FromImage(b)) Ui.Logo(g, 0, 0, 31, color == Color.Gray);
+      using (Graphics g = Graphics.FromImage(b)) Balloon(g, 32, color == Color.Gray);
       return Icon.FromHandle(b.GetHicon());
     }
   }
@@ -684,7 +684,7 @@ class App : Form {
 
   // ---- Hazır mesajlar: ad, kategori, mesaj, kısayollar ----
   static string MsgFile { get { return Path.Combine(dir, "yanitlar.txt"); } }
-  static string Mine { get { return Environment.UserName.ToLower(tr) + ".canned mesajları"; } }
+  static string Mine { get { return Get("kullanici", Environment.UserName).ToLower(tr) + ".canned mesajları"; } }
   static List<string[]> LoadMsgs() {
     List<string[]> all = new List<string[]>();
     if (File.Exists(MsgFile)) foreach (string x in File.ReadAllLines(MsgFile, Encoding.UTF8)) {
@@ -753,6 +753,57 @@ class App : Form {
 
   static Label Caption(Control p, string text, int y) {
     Label l = Put<Label>(p, text, 204, y, 390, 18); l.ForeColor = Ui.Mist; return l;
+  }
+  Flat newsButton;
+  const string News = "2.0.0\n• Kullanıcı girişi ve Hesabım sayfası\n• Yeni balon simge\n• Yenilikler sayfası\n• Kategori adı kullanıcıya özel\n• Ön izleme ve tıklayınca büyük harf varsayılan kapalı\n• Çıkışta klavye ve fare takibi hemen bırakılır\n\n1.6.0\n• -+ gibi simgeli kısayollar, yeni yazım kuralları, ön izleme\n\n1.5.0\n• Yeni tasarım, temalar, hazır mesajlar, Excel aktarımı\n\n1.2.0\n• Ortak kelime ve kısaltmalar\n\n1.1.0\n• Kısaltmalar, uçan yanıt kutusu, hızlı menü, geri alma\n\n1.0\n• İlk EXE sürümü ve otomatik güncelleme";
+  static string AccountFile { get { return Path.Combine(dir, "hesap.dat"); } }
+  static string Hash(string pass, byte[] salt) { using (var k = new Rfc2898DeriveBytes(pass, salt, 100000)) return Convert.ToBase64String(k.GetBytes(32)); }
+  static void SaveAccount(string user, string pass) {
+    byte[] salt = new byte[16]; using (var r = RandomNumberGenerator.Create()) r.GetBytes(salt);
+    File.WriteAllLines(AccountFile, new string[] { user, Convert.ToBase64String(salt), Hash(pass, salt) }, Encoding.UTF8);
+  }
+  static bool Check(string user, string pass) {
+    string[] a = File.ReadAllLines(AccountFile, Encoding.UTF8);
+    return a.Length >= 3 && a[0] == user && a[2] == Hash(pass, Convert.FromBase64String(a[1]));
+  }
+  static TextBox Secret(Control p, string label, int x, int y, bool hide) {
+    Label l = Put<Label>(p, label, x, y, 280, 20); l.ForeColor = Ui.Mist;
+    TextBox t = new TextBox { UseSystemPasswordChar = hide, BackColor = Ui.Field, ForeColor = Ui.Ink };
+    t.SetBounds(x, y + 22, 280, 28); p.Controls.Add(t); return t;
+  }
+  static bool Login() {
+    if (File.Exists(AccountFile) && Get("giris", "0") == "1") return true;
+    bool isNew = !File.Exists(AccountFile);
+    using (Form f = new Form { Text = "Ata Asistan", ClientSize = new Size(340, 340), StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, BackColor = Ui.Paper, ForeColor = Ui.Ink, Font = Ui.F(10, FontStyle.Regular) }) {
+      Label h = Put<Label>(f, isNew ? "Hesabını oluştur" : "Giriş yap", 30, 16, 280, 34); h.Font = Ui.F(18, FontStyle.Bold);
+      TextBox u = Secret(f, "Kullanıcı adı", 30, 60, false), p = Secret(f, "Şifre", 30, 120, true), p2 = Secret(f, "Şifre tekrar", 30, 180, true);
+      p2.Parent.Controls[p2.Parent.Controls.IndexOf(p2) - 1].Visible = isNew; p2.Visible = isNew;
+      Button ok = Put<Button>(f, isNew ? "Kayıt ol" : "Giriş", 30, 246, 280, 38); ok.BackColor = Ui.Mint; ok.ForeColor = Ui.BtnInk; f.AcceptButton = ok;
+      LinkLabel reset = Put<LinkLabel>(f, "Şifremi unuttum (hesabı sıfırla)", 30, 296, 280, 24); reset.LinkColor = Ui.Mint; reset.Visible = !isNew;
+      reset.Click += delegate {
+        if (MessageBox.Show("Yerel hesap silinsin mi? Mesajların silinmez.", "Ata Asistan", MessageBoxButtons.YesNo) == DialogResult.Yes) { File.Delete(AccountFile); f.DialogResult = DialogResult.Retry; }
+      };
+      ok.Click += delegate {
+        string name = u.Text.Trim();
+        if (isNew) {
+          if (name == "" || name.Contains("=") || p.Text.Length < 4 || p.Text != p2.Text) { MessageBox.Show("Kullanıcı adı yaz; şifre en az 4 karakter olmalı ve iki alan aynı olmalı.", "Ata Asistan"); return; }
+          SaveAccount(name, p.Text);
+        } else if (!Check(name, p.Text)) { MessageBox.Show("Kullanıcı adı veya şifre yanlış.", "Ata Asistan"); return; }
+        Set("kullanici", name); Set("giris", "1"); f.DialogResult = DialogResult.OK;
+      };
+      DialogResult d = f.ShowDialog();
+      return d == DialogResult.Retry ? Login() : d == DialogResult.OK;
+    }
+  }
+  void AccountPage(Panel p) {
+    Put<Label>(p, "Kullanıcı: " + Get("kullanici", ""), 14, 4, 400, 24);
+    TextBox o = Secret(p, "Mevcut şifre", 14, 40, true), n = Secret(p, "Yeni şifre", 14, 100, true), n2 = Secret(p, "Yeni şifre tekrar", 14, 160, true);
+    Button_(p, "Şifreyi değiştir", 10, () => {
+      if (!Check(Get("kullanici", ""), o.Text)) Say("Mevcut şifre yanlış.");
+      else if (n.Text.Length < 4 || n.Text != n2.Text) Say("Yeni şifreler aynı ve en az 4 karakter olmalı.");
+      else { SaveAccount(Get("kullanici", ""), n.Text); o.Clear(); n.Clear(); n2.Clear(); Say("Şifren değiştirildi."); }
+    }).SetBounds(14, 228, 180, 38);
+    Button_(p, "Çıkış yap", 200, () => { Set("giris", "0"); mutex.Dispose(); Process.Start(Application.ExecutablePath); Quit(); }).SetBounds(204, 228, 120, 38);
   }
   void MessagePage(Panel p) {
     List<string[]> all = LoadMsgs(), shown = new List<string[]>();
@@ -910,8 +961,8 @@ class App : Form {
     Panel host = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Paper }, side = new Panel { Dock = DockStyle.Left, Width = 112, BackColor = Ui.Side };
     Label title = new Label { Dock = DockStyle.Top, Height = 90, Padding = new Padding(14, 8, 0, 0), Font = Ui.F(21, FontStyle.Bold) };
     Controls.Add(host); Controls.Add(title); Controls.Add(side);
-    string[] names = { "Ana sayfa", "Hazır mesajlar", "Kısaltmalarım", "Kendi kelimelerim", "Ayarlar" };
-    string[] shorts = { "Ana sayfa", "Hazır\nmesajlar", "Kısaltma", "Kelimeler", "Ayarlar" };
+    string[] names = { "Ana sayfa", "Hazır mesajlar", "Kısaltmalarım", "Kendi kelimelerim", "Hesabım", "Ayarlar", "Yenilikler" };
+    string[] shorts = { "Ana sayfa", "Hazır\nmesajlar", "Kısaltma", "Kelimeler", "Hesabım", "Ayarlar", "" };
     Panel[] pages = new Panel[names.Length]; Tile[] nav = new Tile[names.Length];
     title.Paint += (s, e) => {
       if (pages[0] != null && pages[0].Visible) TextRenderer.DrawText(e.Graphics, "Bugün " + Today() + " düzeltme yaptın", Font, new Point(16, 58), Ui.Mist);
@@ -919,17 +970,21 @@ class App : Form {
     side.Paint += (s, e) => Ui.Logo(e.Graphics, 22, 10, 68, false);
     Action<int> go = n => {
       for (int i = 0; i < pages.Length; i++) { pages[i].Visible = i == n; nav[i].Selected = i == n; nav[i].Invalidate(); }
-      title.Text = n == 0 ? Greeting() : names[n]; title.Invalidate();
+      title.Text = n == 0 ? Greeting() + ", " + Get("kullanici", "") : names[n]; newsButton.Visible = n == 0; title.Invalidate();
     };
     for (int i = 0; i < names.Length; i++) {
       int n = i;
       pages[i] = new Panel { Dock = DockStyle.Fill }; host.Controls.Add(pages[i]);
-      nav[i] = Put<Tile>(side, shorts[i], 6, 94 + i * 62, 100, 54); nav[i].AccessibleName = names[i];
+      nav[i] = Put<Tile>(side, shorts[i], 6, 94 + i * 62, 100, 54); nav[i].Visible = shorts[i] != ""; nav[i].AccessibleName = names[i];
       nav[i].Click += delegate { go(n); };
     }
-    go(0);
+    newsButton = Put<Flat>(title, "Yenilikler", 520, 14, 130, 34); newsButton.Click += delegate { go(6); };
+    go(Get("gorulen", "") == Version ? 0 : 6);
     VisibleChanged += delegate { title.Invalidate(); };
-    Panel p1 = pages[0], p2 = pages[1], p5 = pages[2], p3 = pages[3], p4 = pages[4];
+    Panel p1 = pages[0], p2 = pages[1], p5 = pages[2], p3 = pages[3], p4 = pages[5];
+    AccountPage(pages[4]);
+    TextBox news = Put<TextBox>(pages[6], "", 14, 4, 636, 430); news.Multiline = true; news.ReadOnly = true; news.Height = 430;
+    news.Text = News.Replace("\n", "\r\n"); news.Select(0, 0);
 
     Panel card = Put<Panel>(p1, "", 14, 0, 396, 434); card.BackColor = Ui.Card; card.Tag = "card"; Ui.Shape(card, 16);
     Panel field = Put<Panel>(card, "", 16, 16, 364, 336); field.BackColor = Ui.Field; field.Tag = "field"; Ui.Shape(field, 12);
@@ -1002,6 +1057,7 @@ class App : Form {
       Ui.Dark(host); Refresh();
     };
     Put<Flat>(p4, "Güncellemeleri denetle", 16, 516, 220, 34).Click += delegate { CheckUpdate(true); };
+    Option(p4, "Tıklayınca ilk harfi büyüt (şifreye dikkat)", "tikbuyuk", 630);
     Label stats = Put<Label>(p4, "", 16, 558, 460, 66);
     VisibleChanged += delegate { stats.Text = "Bugün " + Today() + " düzeltme yaptım\nSürüm " + Version + "\nDesigned by atakajmer"; };
 
@@ -1027,8 +1083,8 @@ class App : Form {
     UpdateIcon();
     keyHook = OnKey; mouseHook = OnMouse;
     IntPtr mod = GetModuleHandle(null);
-    if (SetWindowsHookEx(13, keyHook, mod, 0) == IntPtr.Zero) MessageBox.Show("Anlık düzeltme başlatılamadı.", "Ata Asistan");
-    SetWindowsHookEx(14, mouseHook, mod, 0);
+    if ((keyId = SetWindowsHookEx(13, keyHook, mod, 0)) == IntPtr.Zero) MessageBox.Show("Anlık düzeltme başlatılamadı.", "Ata Asistan");
+    mouseId = SetWindowsHookEx(14, mouseHook, mod, 0);
   }
   Icon blue, gray;
   void UpdateIcon() {
@@ -1041,12 +1097,26 @@ class App : Form {
     c.CheckedChanged += delegate { Set(key, c.Checked ? "1" : "0"); UpdateIcon(); };
     return c;
   }
-  void Quit() { SaveCfg(); quitting = true; tray.Visible = false; Application.Exit(); }
+  [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+  IntPtr keyId, mouseId;
+  void Quit() { UnhookWindowsHookEx(keyId); UnhookWindowsHookEx(mouseId); SaveCfg(); quitting = true; tray.Visible = false; Application.Exit(); }
 
+  static void Balloon(Graphics g, float s, bool off) {
+    g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+    Color ring = off ? Color.Silver : Color.FromArgb(250, 204, 21), dark = off ? Color.DimGray : Color.FromArgb(11, 17, 32);
+    using (Brush r = new SolidBrush(ring)) using (Brush d = new SolidBrush(dark)) {
+      g.FillPolygon(r, new PointF[] { new PointF(s*.14f, s*.66f), new PointF(s*.08f, s*.99f), new PointF(s*.46f, s*.84f) });
+      g.FillEllipse(r, 0, s*.02f, s - 1, s*.88f);
+      g.FillEllipse(d, s*.05f, s*.07f, s*.90f, s*.78f);
+      StringFormat c = new StringFormat(StringFormat.GenericTypographic) { Alignment = StringAlignment.Center };
+      using (Font big = new Font("Segoe UI", s*.33f, FontStyle.Bold, GraphicsUnit.Pixel)) g.DrawString("ATA", big, Brushes.White, new RectangleF(0, s*.18f, s, s*.45f), c);
+      using (Font small = new Font("Segoe UI", s*.16f, FontStyle.Bold, GraphicsUnit.Pixel)) g.DrawString("asistan", small, r, new RectangleF(0, s*.57f, s, s*.25f), c);
+    }
+  }
   void Shortcut() {
-    string ico = Path.Combine(dir, "ata4.ico");
+    string ico = Path.Combine(dir, "ata5.ico");
     MemoryStream ms = new MemoryStream();
-    using (Bitmap big = new Bitmap(256, 256)) { using (Graphics g = Graphics.FromImage(big)) Ui.Logo(g, 0, 0, 255, false); big.Save(ms, System.Drawing.Imaging.ImageFormat.Png); }
+    using (Bitmap big = new Bitmap(256, 256)) { using (Graphics g = Graphics.FromImage(big)) Balloon(g, 256, false); big.Save(ms, System.Drawing.Imaging.ImageFormat.Png); }
     using (BinaryWriter b = new BinaryWriter(File.Create(ico))) {
       b.Write(new byte[] {0,0,1,0,1,0,0,0,0,0,1,0,32,0}); b.Write((int)ms.Length); b.Write(22); b.Write(ms.ToArray());
     }
@@ -1163,10 +1233,12 @@ class App : Form {
       Ui.ApplyTheme(Get("tema", "okyanus"));
       ReloadWords();
       if (On("acilis")) Splash();
+      if (!Login()) return;
       App app = new App();
-      if (Get("kisayol", "") != "4") try { app.Shortcut(); Set("kisayol", "4"); } catch { }
+      if (Get("kisayol", "") != "5") try { app.Shortcut(); Set("kisayol", "5"); } catch { }
       app.Say("Hazır. Düzeltmek için Insert tuşuna basın.");
       app.SyncShared();
+      if (Get("gorulen", "") != Version) { app.Show(); app.Activate(); Set("gorulen", Version); }
       app.CheckUpdate(false);
       Application.Run();
     } catch (Exception ex) { MessageBox.Show("Başlatma hatası: " + ex.Message, "Ata Asistan"); }
