@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -20,8 +21,103 @@ class Toast : Form {
   protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x08000088; return p; } }
 }
 
+static class Ui {
+  public static readonly Color Navy = Color.FromArgb(16,27,61), Cobalt = Color.FromArgb(59,91,255), Mint = Color.FromArgb(46,230,166),
+    Card = Color.FromArgb(21,34,42), Amber = Color.FromArgb(255,190,70), Sky = Color.FromArgb(70,140,255), Coral = Color.FromArgb(255,100,110),
+    Paper = Color.FromArgb(10,18,22), Ink = Color.FromArgb(232,236,250), Line = Color.FromArgb(50,66,76), Field = Color.FromArgb(14,24,30), Violet = Color.FromArgb(139,92,246), Mist = Color.FromArgb(170,181,215);
+  public static GraphicsPath Round(RectangleF r, float c) {
+    GraphicsPath p = new GraphicsPath(); float d = c * 2;
+    p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right-d, r.Y, d, d, 270, 90);
+    p.AddArc(r.Right-d, r.Bottom-d, d, d, 0, 90); p.AddArc(r.X, r.Bottom-d, d, d, 90, 90); p.CloseFigure(); return p;
+  }
+  public static void Shape(Control c, float r) { using (GraphicsPath p = Round(new RectangleF(0, 0, c.Width, c.Height), r)) c.Region = new Region(p); }
+  public static void Dark(Control root) {
+    foreach (Control c in root.Controls) {
+      if (c is TextBox || c is ListBox || c is ComboBox) { c.BackColor = Field; c.ForeColor = Ink; }
+      if (c is TextBox) { ((TextBox)c).BorderStyle = BorderStyle.None; Shape(c, 10); }
+      if (c is ListBox) { ((ListBox)c).BorderStyle = BorderStyle.None; Shape(c, 10); }
+      if (c is ComboBox) ((ComboBox)c).FlatStyle = FlatStyle.Flat;
+      Dark(c);
+    }
+  }
+  public static void Hex(Graphics g, Color c, float x, float y, float r) {
+    PointF[] p = new PointF[6];
+    for (int i = 0; i < 6; i++) p[i] = new PointF(x + r * (float)Math.Cos(Math.PI / 3 * i), y + r * (float)Math.Sin(Math.PI / 3 * i));
+    g.SmoothingMode = SmoothingMode.AntiAlias; using (Brush b = new SolidBrush(c)) g.FillPolygon(b, p);
+  }
+  // Simge: "ATA", altında "TexT" ve yanıp sönen imleç görünümü. Küçük boyutta yalnız "ATA".
+  static void Word(Graphics g, string t, Color c, RectangleF to) {
+    using (GraphicsPath p = new GraphicsPath()) using (FontFamily f = new FontFamily("Segoe UI")) using (Brush b = new SolidBrush(c)) {
+      p.AddString(t, f, (int)FontStyle.Bold, 100, new PointF(0, 0), StringFormat.GenericTypographic);
+      RectangleF r = p.GetBounds();
+      using (Matrix m = new Matrix(r, new PointF[] { new PointF(to.Left, to.Top), new PointF(to.Right, to.Top), new PointF(to.Left, to.Bottom) })) p.Transform(m);
+      g.FillPath(b, p);
+    }
+  }
+  public static void Logo(Graphics g, float x, float y, float s, bool off) {
+    g.SmoothingMode = SmoothingMode.AntiAlias;
+    RectangleF r = new RectangleF(x, y, s, s);
+    Color mint = off ? Color.Gainsboro : Mint;
+    using (GraphicsPath p = Round(r, s * .22f))
+    using (LinearGradientBrush b = new LinearGradientBrush(r, off ? Color.DarkGray : Cobalt, off ? Color.DimGray : Navy, 60f)) g.FillPath(b, p);
+    if (s < 40) {
+      Word(g, "ATA", Color.White, new RectangleF(x+s*.08f, y+s*.22f, s*.84f, s*.42f));
+      using (Brush b = new SolidBrush(mint)) g.FillRectangle(b, x+s*.18f, y+s*.74f, s*.64f, s*.10f);
+      return;
+    }
+    Word(g, "ATA", Color.White, new RectangleF(x+s*.13f, y+s*.21f, s*.74f, s*.30f));
+    Word(g, "TexT", mint, new RectangleF(x+s*.17f, y+s*.62f, s*.54f, s*.19f));
+    using (Brush b = new SolidBrush(Color.White)) g.FillRectangle(b, x+s*.77f, y+s*.59f, s*.045f, s*.25f);
+  }
+}
+
+class Toggle : CheckBox {
+  public Toggle() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); }
+  protected override void OnCheckedChanged(EventArgs e) { base.OnCheckedChanged(e); Invalidate(); }
+  protected override void OnPaint(PaintEventArgs e) {
+    Graphics g = e.Graphics; g.Clear(Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias;
+    TextRenderer.DrawText(g, Text, Font, new Rectangle(0, 0, Width - 50, Height), Ui.Ink, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+    float x = Width - 44, y = (Height - 22) / 2f;
+    using (GraphicsPath p = Ui.Round(new RectangleF(x, y, 40, 22), 11)) using (Brush b = new SolidBrush(Checked ? Ui.Mint : Ui.Line)) g.FillPath(b, p);
+    g.FillEllipse(Brushes.White, x + (Checked ? 21 : 3), y + 3, 16, 16);
+    if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, ClientRectangle);
+  }
+}
+
+class Flat : Button {
+  public bool Primary;
+  protected override void OnPaint(PaintEventArgs e) {
+    Graphics g = e.Graphics; g.Clear(Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias;
+    using (GraphicsPath p = Ui.Round(new RectangleF(1, 1, Width - 3, Height - 3), (Height - 3) / 2f)) {
+      using (Brush b = new SolidBrush(Primary ? Ui.Mint : Parent.BackColor)) g.FillPath(b, p);
+      using (Pen n = new Pen(Ui.Mint, 1.5f)) g.DrawPath(n, p);
+    }
+    TextRenderer.DrawText(g, Text, Font, ClientRectangle, Primary ? Ui.Paper : Ui.Mint, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
+    if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -4, -4));
+  }
+}
+
+// Sol menü düğmesi ve ana sayfa kartı: altıgen + yazı
+class Tile : Button {
+  public Color Hue; public bool Selected, Wide; public string Note;
+  protected override void OnPaint(PaintEventArgs e) {
+    Graphics g = e.Graphics; g.Clear(Wide ? Ui.Paper : Ui.Card); g.SmoothingMode = SmoothingMode.AntiAlias;
+    if (Wide || Selected) using (GraphicsPath p = Ui.Round(new RectangleF(0, 0, Width - 1, Height - 1), 18))
+      using (Brush b = new SolidBrush(Wide ? Ui.Card : Color.FromArgb(30, 60, 58))) g.FillPath(b, p);
+    if (Wide) {
+      Ui.Hex(g, Hue, 34, 32, 16);
+      using (Font f = new Font("Segoe UI Semibold", 11)) TextRenderer.DrawText(g, Text, f, new Point(16, 60), Ui.Ink);
+      TextRenderer.DrawText(g, Note, Font, new Point(16, 86), Ui.Mist);
+    } else {
+      Ui.Hex(g, Hue, Width / 2f, 23, 12);
+      using (Font f = new Font("Segoe UI", 8.5f)) TextRenderer.DrawText(g, Text, f, new Rectangle(0, 40, Width, 20), Selected ? Ui.Ink : Ui.Mist, TextFormatFlags.HorizontalCenter);
+    }
+    if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -5, -5));
+  }
+}
+
 class App : Form {
-  const string Version = "1.2.0";
+  const string Version = "1.3.0";
   const string Repo = "goodfour32-jpg/ata-asistan";
   const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -335,9 +431,9 @@ class App : Form {
   void Finder() {
     IntPtr target = GetForegroundWindow();
     if (finder != null) finder.Dispose();
-    Form f = finder = new Form { Text = "Ata hızlı yanıt", ClientSize = new Size(520, 260), StartPosition = FormStartPosition.CenterScreen, TopMost = true, FormBorderStyle = FormBorderStyle.FixedToolWindow, KeyPreview = true, Font = Font };
+    Form f = finder = new Form { Text = "Ata hızlı yanıt", ClientSize = new Size(520, 260), StartPosition = FormStartPosition.CenterScreen, TopMost = true, FormBorderStyle = FormBorderStyle.FixedToolWindow, KeyPreview = true, Font = Font, BackColor = Ui.Paper };
     TextBox q = new TextBox { Dock = DockStyle.Top };
-    ListBox l = new ListBox { Dock = DockStyle.Fill };
+    ListBox l = new ListBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, ForeColor = Ui.Ink };
     f.Controls.Add(l); f.Controls.Add(q);
     List<string> all = new List<string>(cuts.Values);
     string file = Path.Combine(dir, "yanitlar.txt");
@@ -357,13 +453,14 @@ class App : Form {
       else if (e.KeyCode == Keys.Down && l.SelectedIndex < l.Items.Count - 1) { l.SelectedIndex++; e.Handled = true; }
       else if (e.KeyCode == Keys.Up && l.SelectedIndex > 0) { l.SelectedIndex--; e.Handled = true; }
     };
-    fill(); f.Show(); SetForegroundWindow(f.Handle); q.Focus();
+    Ui.Dark(f); f.ForeColor = Ui.Ink; fill(); f.Show(); SetForegroundWindow(f.Handle); q.Focus();
   }
   void QuickMenu() {
     IntPtr target = GetForegroundWindow();
     ContextMenuStrip m = new ContextMenuStrip();
     Action<string, Func<string,string>> add = (name, f) => m.Items.Add(name, null, delegate { SetForegroundWindow(target); Thread.Sleep(150); FixSelection(f); });
     add("Düzelt", Fix); add("Kibarlaştır", Polite); add("TÜMÜ BÜYÜK", t => t.ToUpper(tr)); add("küçük harf", t => t.ToLower(tr));
+    m.BackColor = Ui.Field; m.ForeColor = Ui.Ink; m.ShowImageMargin = false;
     SetForegroundWindow(Handle); m.Show(Cursor.Position);
   }
 
@@ -379,8 +476,10 @@ class App : Form {
     if (toast != null) toast.Dispose();
     Rectangle a = Screen.PrimaryScreen.WorkingArea;
     toast = new Toast { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, ShowInTaskbar = false,
-      Size = new Size(320, 80), BackColor = Color.RoyalBlue, Location = new Point(a.Right - 332, a.Bottom - 92) };
+      Size = new Size(320, 80), BackColor = Ui.Navy, Location = new Point(a.Right - 332, a.Bottom - 92) };
     toast.Controls.Add(new Label { Text = "Ata Asistan\n" + text, Dock = DockStyle.Fill, ForeColor = Color.White, TextAlign = ContentAlignment.MiddleCenter });
+    toast.Controls.Add(new Panel { Dock = DockStyle.Left, Width = 6, BackColor = Ui.Mint });
+    using (GraphicsPath p = Ui.Round(new RectangleF(0, 0, 320, 80), 12)) toast.Region = new Region(p);
     toast.Show(); toast.Refresh();
     toastTimer.Stop(); toastTimer.Start();
   }
@@ -390,31 +489,61 @@ class App : Form {
   static TextBox Box(Control p, int y, int h) {
     TextBox t = Put<TextBox>(p, "", 10, y, 492, h); t.Multiline = true; t.Height = h; t.ScrollBars = ScrollBars.Vertical; t.MaxLength = 0; return t;
   }
-  static void Button_(Control p, string text, int x, Action click) {
-    Put<Button>(p, text, x, 328, 110, 32).Click += delegate { try { click(); } catch (Exception ex) { MessageBox.Show(ex.Message, "Ata Asistan"); } };
+  static Flat Button_(Control p, string text, int x, Action click) {
+    Flat b = Put<Flat>(p, text, x, 328, 110, 34); b.Primary = x == 10;
+    b.Click += delegate { try { click(); } catch (Exception ex) { MessageBox.Show(ex.Message, "Ata Asistan"); } };
+    return b;
   }
   void CopyText(string s) { if (s != "") { Clipboard.SetText(s); Say("Kopyalandı."); } }
 
   static Icon MakeIcon(Color color) {
     Bitmap b = new Bitmap(32, 32);
-    using (Graphics g = Graphics.FromImage(b))
-    using (Font f = new Font("Segoe UI", 13, FontStyle.Bold, GraphicsUnit.Pixel)) {
-      g.Clear(color);
-      StringFormat c = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip };
-      g.DrawString("ATA", f, Brushes.White, new RectangleF(0, 0, 32, 32), c);
-    }
+    using (Graphics g = Graphics.FromImage(b)) Ui.Logo(g, 0, 0, 31, color == Color.Gray);
     return Icon.FromHandle(b.GetHicon());
   }
 
+  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
   App() {
-    Text = "Ata Asistan " + Version; ClientSize = new Size(520, 456); Icon = MakeIcon(Color.RoyalBlue); Font = new Font("Segoe UI", 10);
-    StartPosition = FormStartPosition.CenterScreen; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false;
-    TabControl tabs = new TabControl { Dock = DockStyle.Fill }; Controls.Add(tabs);
-    TabPage p1 = new TabPage("Metin düzelt"), p2 = new TabPage("Hazır yanıtlar"), p3 = new TabPage("Kendi kelimelerim"), p4 = new TabPage("Ayarlar");
-    tabs.TabPages.AddRange(new TabPage[] { p1, p2, p3, p4 });
-
-    Controls.Add(new Label { Text = "ATA ASİSTAN", Dock = DockStyle.Top, Height = 56, BackColor = Color.FromArgb(23, 37, 84), ForeColor = Color.White, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 18, FontStyle.Bold) });
-    TabPage p5 = new TabPage("Kısaltmalarım"); tabs.TabPages.Insert(2, p5);
+    Text = "Ata Asistan " + Version; ClientSize = new Size(700, 500); Icon = MakeIcon(Color.RoyalBlue); Font = new Font("Segoe UI", 10);
+    StartPosition = FormStartPosition.CenterScreen; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; BackColor = Ui.Paper; ForeColor = Ui.Ink;
+    Panel host = new Panel { Dock = DockStyle.Fill }, side = new Panel { Dock = DockStyle.Left, Width = 96, BackColor = Ui.Card };
+    Label title = new Label { Dock = DockStyle.Top, Height = 90, Padding = new Padding(2, 8, 0, 0), Font = new Font("Segoe UI Semibold", 20) };
+    Controls.Add(host); Controls.Add(title); Controls.Add(side);
+    string[] names = { "Ana sayfa", "Hazır yanıtlar", "Kısaltmalarım", "Kendi kelimelerim", "Ayarlar" };
+    string[] shorts = { "Ana sayfa", "Yanıtlar", "Kısaltma", "Kelimeler", "Ayarlar" };
+    Color[] hues = { Ui.Mint, Ui.Amber, Ui.Sky, Ui.Coral, Ui.Mist };
+    Panel[] pages = new Panel[names.Length]; Tile[] nav = new Tile[names.Length];
+    title.Paint += (s, e) => {
+      Ui.Hex(e.Graphics, Color.FromArgb(18, 44, 44), title.Width - 55, 26, 68);
+      Ui.Hex(e.Graphics, Color.FromArgb(24, 62, 56), title.Width - 122, 68, 30);
+      if (pages[0] != null && pages[0].Visible)
+        TextRenderer.DrawText(e.Graphics, "Bugün " + (Get("gun", "") == DateTime.Today.ToString("yyyyMMdd") ? Get("sayac", "0") : "0") + " düzeltme yaptın", Font, new Point(6, 54), Ui.Mist);
+    };
+    side.Paint += (s, e) => {
+      Ui.Hex(e.Graphics, Ui.Mint, 48, 42, 26);
+      using (Font f = new Font("Segoe UI", 16, FontStyle.Bold)) TextRenderer.DrawText(e.Graphics, "A", f, new Rectangle(0, 26, 96, 32), Ui.Paper, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    };
+    Action<int> go = n => {
+      for (int i = 0; i < pages.Length; i++) { pages[i].Visible = i == n; nav[i].Selected = i == n; nav[i].Invalidate(); }
+      title.Text = n == 0 ? Greeting() : names[n]; title.Invalidate();
+    };
+    for (int i = 0; i < names.Length; i++) {
+      int n = i;
+      pages[i] = new Panel { Dock = DockStyle.Fill }; host.Controls.Add(pages[i]);
+      nav[i] = Put<Tile>(side, shorts[i], 8, 88 + i * 70, 80, 64); nav[i].Hue = hues[i]; nav[i].AccessibleName = names[i];
+      nav[i].Click += delegate { go(n); };
+    }
+    go(0);
+    VisibleChanged += delegate { title.Invalidate(); };
+    Panel p1 = pages[0], p2 = pages[1], p5 = pages[2], p3 = pages[3], p4 = pages[4];
+    Panel card = Put<Panel>(p1, "", 4, 0, 352, 390); card.BackColor = Ui.Card; Ui.Shape(card, 22);
+    Label quick = Put<Label>(card, "Hızlı düzelt", 16, 12, 300, 26); quick.Font = new Font("Segoe UI Semibold", 12); quick.ForeColor = Ui.Mint;
+    string[] notes = { "Sık kullandıkların", ">selam, >bekle", "Sözlüğünü büyüt" };
+    for (int i = 1; i <= 3; i++) {
+      int n = i;
+      Tile t = Put<Tile>(p1, names[i], 372, (i - 1) * 134, 204, 122); t.Wide = true; t.Hue = hues[i]; t.Note = notes[i - 1];
+      t.Click += delegate { go(n); };
+    }
     string cutFile = Path.Combine(dir, "kisaltmalar.txt");
     if (!File.Exists(cutFile)) File.WriteAllText(cutFile, DefaultCuts, Encoding.UTF8);
     LoadCuts();
@@ -425,9 +554,9 @@ class App : Form {
     sign.SelectedIndexChanged += delegate { Set("isaret", sign.SelectedItem.ToString()); };
     Button_(p5, "Kaydet", 10, () => { File.WriteAllText(cutFile, ct.Text, Encoding.UTF8); LoadCuts(); Say("Kaydedildi."); });
 
-    input = Box(p1, 10, 310);
-    Button_(p1, "Düzelt", 10, () => input.Text = Fix(input.Text));
-    Button_(p1, "Kopyala", 128, () => CopyText(input.Text));
+    input = Box(card, 46, 260); input.SetBounds(16, 46, 320, 260);
+    Button_(card, "Düzelt", 10, () => input.Text = Fix(input.Text)).SetBounds(16, 324, 214, 44);
+    Button_(card, "Kopyala", 128, () => CopyText(input.Text)).SetBounds(240, 324, 96, 44);
 
     string replyFile = Path.Combine(dir, "yanitlar.txt");
     ListBox list = Put<ListBox>(p2, "", 10, 10, 492, 180); list.HorizontalScrollbar = true;
@@ -445,30 +574,34 @@ class App : Form {
     Button_(p3, "Kaydet", 10, () => { File.WriteAllText(wordFile, own.Text, Encoding.UTF8); ReloadWords(); Say("Kaydedildi."); });
 
     p4.AutoScroll = true;
-    live = Option(p4, "Yazarken anlık düzeltme", "anlik", 10);
-    CheckBox auto = Put<CheckBox>(p4, "Bilgisayar açılınca başlat", 16, 36, 300, 26);
+    Action<string, int> head = (t, y) => { Label h2 = Put<Label>(p4, t, 16, y, 300, 26); h2.Font = new Font("Segoe UI Semibold", 12); h2.ForeColor = Ui.Mint; };
+    head("Yazım", 4); head("Kısayollar", 184); head("Genel", 300);
+    live = Option(p4, "Yazarken anlık düzeltme", "anlik", 32);
+    CheckBox auto = Put<Toggle>(p4, "Bilgisayar açılınca başlat", 16, 328, 460, 28);
     using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey)) auto.Checked = k.GetValue("AtaAsistan") != null;
     auto.CheckedChanged += delegate {
       using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey)) {
         if (auto.Checked) k.SetValue("AtaAsistan", "\"" + Application.ExecutablePath + "\""); else k.DeleteValue("AtaAsistan", false);
       }
     };
-    caps = Option(p4, "Cümle başı büyük harf", "buyuk", 62);
+    caps = Option(p4, "Cümle başı büyük harf", "buyuk", 60);
     punct = Option(p4, "Enter'da cümle sonu noktalaması", "nokta", 88);
-    Option(p4, "Kısaltmalar (>selam, >s)", "kisa", 114);
-    Option(p4, "Geri alma (hemen Backspace)", "geri", 140);
-    Option(p4, "Uçan yanıt kutusu (Ctrl+Shift+Boşluk)", "ucan", 166);
-    Option(p4, "Hızlı menü (Ctrl+Shift+Insert)", "menu", 192);
-    Option(p4, "Kapalıyken gri simge", "gosterge", 218);
-    Option(p4, "Açılış ekranı", "acilis", 244);
-    Option(p4, "Ortak kelime ve kısaltmaları al (açılışta)", "ortak", 270).CheckedChanged += delegate { ReloadWords(); LoadCuts(); SyncShared(); };
-    Put<Label>(p4, "Kapalı kalacak programlar:", 16, 302, 300, 22);
-    TextBox ex = Put<TextBox>(p4, Get("haric", DefaultExcluded), 16, 326, 470, 26);
+    Option(p4, "Kısaltmalar (>selam, >s)", "kisa", 212);
+    Option(p4, "Geri alma (hemen Backspace)", "geri", 116);
+    Option(p4, "Uçan yanıt kutusu (Ctrl+Shift+Boşluk)", "ucan", 240);
+    Option(p4, "Hızlı menü (Ctrl+Shift+Insert)", "menu", 268);
+    Option(p4, "Kapalıyken gri simge", "gosterge", 356);
+    Option(p4, "Açılış ekranı", "acilis", 384);
+    Option(p4, "Ortak kelime ve kısaltmaları al (açılışta)", "ortak", 412).CheckedChanged += delegate { ReloadWords(); LoadCuts(); SyncShared(); };
+    Put<Label>(p4, "Kapalı kalacak programlar:", 16, 148, 176, 24);
+    TextBox ex = Put<TextBox>(p4, Get("haric", DefaultExcluded), 196, 146, 280, 26);
     ex.Leave += delegate { Set("haric", ex.Text); window = IntPtr.Zero; };
-    Put<Button>(p4, "Güncellemeleri denetle", 16, 360, 220, 32).Click += delegate { CheckUpdate(true); };
-    Label stats = Put<Label>(p4, "", 16, 400, 460, 66);
+    Put<Flat>(p4, "Güncellemeleri denetle", 16, 450, 220, 34).Click += delegate { CheckUpdate(true); };
+    Label stats = Put<Label>(p4, "", 16, 492, 460, 66);
     VisibleChanged += delegate { stats.Text = "Bugün " + (Get("gun", "") == DateTime.Today.ToString("yyyyMMdd") ? Get("sayac", "0") : "0") + " düzeltme yaptım\nSürüm " + Version + "\nDesigned by atakajmer"; };
 
+    Ui.Dark(host);
+    int night = 1; try { DwmSetWindowAttribute(Handle, 20, ref night, 4); } catch { }
     ContextMenuStrip menu = new ContextMenuStrip();
     Action open = () => { Show(); WindowState = FormWindowState.Normal; Activate(); };
     menu.Items.Add("Ana pencere", null, delegate { open(); });
@@ -499,18 +632,18 @@ class App : Form {
     tray.Icon = off ? gray : blue;
   }
   CheckBox Option(Control p, string text, string key, int y) {
-    CheckBox c = Put<CheckBox>(p, text, 16, y, 460, 26); c.Checked = On(key);
+    CheckBox c = Put<Toggle>(p, text, 16, y, 460, 28); c.Checked = On(key);
     c.CheckedChanged += delegate { Set(key, c.Checked ? "1" : "0"); UpdateIcon(); };
     return c;
   }
   void Quit() { SaveCfg(); quitting = true; tray.Visible = false; Application.Exit(); }
 
   void Shortcut() {
-    string ico = Path.Combine(dir, "ata.ico");
+    string ico = Path.Combine(dir, "ata3.ico");
     MemoryStream ms = new MemoryStream();
-    MakeIcon(Color.RoyalBlue).ToBitmap().Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+    using (Bitmap big = new Bitmap(256, 256)) { using (Graphics g = Graphics.FromImage(big)) Ui.Logo(g, 0, 0, 255, false); big.Save(ms, System.Drawing.Imaging.ImageFormat.Png); }
     using (BinaryWriter b = new BinaryWriter(File.Create(ico))) {
-      b.Write(new byte[] {0,0,1,0,1,0,32,32,0,0,1,0,32,0}); b.Write((int)ms.Length); b.Write(22); b.Write(ms.ToArray());
+      b.Write(new byte[] {0,0,1,0,1,0,0,0,0,0,1,0,32,0}); b.Write((int)ms.Length); b.Write(22); b.Write(ms.ToArray());
     }
     Type t = Type.GetTypeFromProgID("WScript.Shell");
     string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Ata Asistan.lnk");
@@ -567,12 +700,12 @@ class App : Form {
       int step = 0;
       f.Paint += (s, e) => {
         Graphics g = e.Graphics; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
-        using (var bg = new System.Drawing.Drawing2D.LinearGradientBrush(f.ClientRectangle, Color.FromArgb(10, 15, 40), Color.FromArgb(37, 99, 235), 35f)) g.FillRectangle(bg, f.ClientRectangle);
+        using (Brush bg = new SolidBrush(Ui.Navy)) g.FillRectangle(bg, f.ClientRectangle);
         StringFormat c = new StringFormat { Alignment = StringAlignment.Center };
-        using (Font big = new Font("Segoe UI", 72, FontStyle.Bold)) g.DrawString("ATA", big, Brushes.White, new RectangleF(0, 40, 640, 140), c);
-        using (Font mid = new Font("Segoe UI", 22)) g.DrawString("A S İ S T A N", mid, Brushes.LightSkyBlue, new RectangleF(0, 180, 640, 50), c);
-        g.FillRectangle(Brushes.MidnightBlue, 170, 254, 300, 6); g.FillRectangle(Brushes.White, 170, 254, step * 5, 6);
-        using (Font small = new Font("Segoe UI", 11)) g.DrawString("Designed by atakajmer  •  " + Version, small, Brushes.White, new RectangleF(0, 310, 640, 30), c);
+        Ui.Logo(g, 260, 45, 120, false);
+        using (Font mid = new Font("Segoe UI Semibold", 26)) g.DrawString("Ata Asistan", mid, Brushes.White, new RectangleF(0, 182, 640, 55), c);
+        g.FillRectangle(Brushes.DimGray, 170, 254, 300, 6); g.FillRectangle(Brushes.MediumSpringGreen, 170, 254, step * 5, 6);
+        using (Font small = new Font("Segoe UI", 11)) g.DrawString("Designed by atakajmer, sürüm " + Version, small, Brushes.White, new RectangleF(0, 310, 640, 30), c);
       };
       f.Show();
       for (step = 0; step <= 60; step++) { f.Opacity = Math.Min(1.0, step / 15.0); f.Invalidate(); Application.DoEvents(); Thread.Sleep(35); }
