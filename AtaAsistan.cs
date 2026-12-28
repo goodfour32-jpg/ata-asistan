@@ -21,7 +21,7 @@ class Toast : Form {
 }
 
 class App : Form {
-  const string Version = "1.1.0";
+  const string Version = "1.2.0";
   const string Repo = "goodfour32-jpg/ata-asistan";
   const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -57,6 +57,8 @@ class App : Form {
     words.Clear();
     Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("kelimeler.txt");
     if (s != null) using (StreamReader r = new StreamReader(s, Encoding.UTF8)) LoadWords(r.ReadToEnd());
+    string shared = Path.Combine(dir, "ortak-kelimeler.txt");
+    if (On("ortak") && File.Exists(shared)) LoadWords(File.ReadAllText(shared, Encoding.UTF8));
     string own = Path.Combine(dir, "kelimeler.txt");
     if (File.Exists(own)) LoadWords(File.ReadAllText(own, Encoding.UTF8));
   }
@@ -127,6 +129,27 @@ class App : Form {
     string day = DateTime.Today.ToString("yyyyMMdd");
     int n = Get("gun", "") == day ? int.Parse(Get("sayac", "0")) : 0;
     cfg["gun"] = day; cfg["sayac"] = (n + 1).ToString();
+  }
+  static void LoadCuts() {
+    Dictionary<string,string> own = new Dictionary<string,string>();
+    LoadPairs(Path.Combine(dir, "kisaltmalar.txt"), own);
+    if (On("ortak")) LoadPairs(Path.Combine(dir, "ortak-kisaltmalar.txt"), cuts); else cuts.Clear();
+    foreach (var p in own) cuts[p.Key] = p.Value;
+  }
+  void SyncShared() {
+    if (!On("ortak")) return;
+    foreach (string item in new string[] { "ortak-kelimeler.txt", "ortak-kisaltmalar.txt" }) {
+      string name = item;
+      WebClient w = Client();
+      w.DownloadStringCompleted += (s, e) => {
+        try {
+          if (e.Error != null || e.Result.Length > 200000) return;
+          File.WriteAllText(Path.Combine(dir, name), e.Result, Encoding.UTF8);
+          ReloadWords(); LoadCuts();
+        } catch { }
+      };
+      w.DownloadStringAsync(new Uri("https://raw.githubusercontent.com/" + Repo + "/main/" + name));
+    }
   }
   static string Greeting() { int h = DateTime.Now.Hour; return h < 11 ? "Günaydın" : h < 18 ? "İyi günler" : "İyi akşamlar"; }
   static string Polite(string t) {
@@ -394,13 +417,13 @@ class App : Form {
     TabPage p5 = new TabPage("Kısaltmalarım"); tabs.TabPages.Insert(2, p5);
     string cutFile = Path.Combine(dir, "kisaltmalar.txt");
     if (!File.Exists(cutFile)) File.WriteAllText(cutFile, DefaultCuts, Encoding.UTF8);
-    LoadPairs(cutFile, cuts);
+    LoadCuts();
     TextBox ct = Box(p5, 10, 270); ct.Text = File.ReadAllText(cutFile, Encoding.UTF8);
     Put<Label>(p5, "Kısaltma işareti:", 16, 292, 120, 26);
     ComboBox sign = Put<ComboBox>(p5, "", 140, 289, 60, 28); sign.DropDownStyle = ComboBoxStyle.DropDownList;
     sign.Items.AddRange(new object[] { ">", ".", "/" }); sign.SelectedItem = Get("isaret", ">");
     sign.SelectedIndexChanged += delegate { Set("isaret", sign.SelectedItem.ToString()); };
-    Button_(p5, "Kaydet", 10, () => { File.WriteAllText(cutFile, ct.Text, Encoding.UTF8); LoadPairs(cutFile, cuts); Say("Kaydedildi."); });
+    Button_(p5, "Kaydet", 10, () => { File.WriteAllText(cutFile, ct.Text, Encoding.UTF8); LoadCuts(); Say("Kaydedildi."); });
 
     input = Box(p1, 10, 310);
     Button_(p1, "Düzelt", 10, () => input.Text = Fix(input.Text));
@@ -438,11 +461,12 @@ class App : Form {
     Option(p4, "Hızlı menü (Ctrl+Shift+Insert)", "menu", 192);
     Option(p4, "Kapalıyken gri simge", "gosterge", 218);
     Option(p4, "Açılış ekranı", "acilis", 244);
-    Put<Label>(p4, "Kapalı kalacak programlar:", 16, 276, 300, 22);
-    TextBox ex = Put<TextBox>(p4, Get("haric", DefaultExcluded), 16, 300, 470, 26);
+    Option(p4, "Ortak kelime ve kısaltmaları al (açılışta)", "ortak", 270).CheckedChanged += delegate { ReloadWords(); LoadCuts(); SyncShared(); };
+    Put<Label>(p4, "Kapalı kalacak programlar:", 16, 302, 300, 22);
+    TextBox ex = Put<TextBox>(p4, Get("haric", DefaultExcluded), 16, 326, 470, 26);
     ex.Leave += delegate { Set("haric", ex.Text); window = IntPtr.Zero; };
-    Put<Button>(p4, "Güncellemeleri denetle", 16, 334, 220, 32).Click += delegate { CheckUpdate(true); };
-    Label stats = Put<Label>(p4, "", 16, 374, 460, 66);
+    Put<Button>(p4, "Güncellemeleri denetle", 16, 360, 220, 32).Click += delegate { CheckUpdate(true); };
+    Label stats = Put<Label>(p4, "", 16, 400, 460, 66);
     VisibleChanged += delegate { stats.Text = "Bugün " + (Get("gun", "") == DateTime.Today.ToString("yyyyMMdd") ? Get("sayac", "0") : "0") + " düzeltme yaptım\nSürüm " + Version + "\nDesigned by atakajmer"; };
 
     ContextMenuStrip menu = new ContextMenuStrip();
@@ -570,6 +594,7 @@ class App : Form {
       App app = new App();
       try { app.Shortcut(); } catch { }
       app.Say("Hazır. Düzeltmek için Insert tuşuna basın.");
+      app.SyncShared();
       app.CheckUpdate(false);
       Application.Run();
     } catch (Exception ex) { MessageBox.Show("Başlatma hatası: " + ex.Message, "Ata Asistan"); }
