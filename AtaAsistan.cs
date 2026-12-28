@@ -1,6 +1,7 @@
 ﻿// Ata Asistan - Designed by atakajmer
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -14,6 +15,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
+using System.Xml;
 using Microsoft.Win32;
 
 class Toast : Form {
@@ -118,7 +120,7 @@ class Mic : Button {
 }
 
 class App : Form {
-  const string Version = "1.3.1";
+  const string Version = "1.3.5";
   const string Repo = "goodfour32-jpg/ata-asistan";
   const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -224,10 +226,14 @@ class App : Form {
   }
   static void Count() {
     string day = DateTime.Today.ToString("yyyyMMdd");
-    int n = Get("gun", "") == day ? int.Parse(Get("sayac", "0")) : 0;
+    int n = 0;
+    if (Get("gun", "") == day) int.TryParse(Get("sayac", "0"), out n);
     cfg["gun"] = day; cfg["sayac"] = (n + 1).ToString();
   }
+  // Hazır mesaj kısayolları: işaretsiz yazılınca da açılır
+  static readonly Dictionary<string,string> quick = new Dictionary<string,string>();
   static void LoadCuts() {
+    quick.Clear();
     Dictionary<string,string> own = new Dictionary<string,string>();
     LoadPairs(Path.Combine(dir, "kisaltmalar.txt"), own);
     if (On("ortak")) LoadPairs(Path.Combine(dir, "ortak-kisaltmalar.txt"), cuts); else cuts.Clear();
@@ -241,6 +247,9 @@ class App : Form {
       if (cuts.ContainsKey(p.Key) && defaults.TryGetValue(p.Key, out d) && d == p.Value) continue;
       cuts[p.Key] = p.Value;
     }
+    foreach (string[] m in LoadMsgs())
+      foreach (string k in m[3].Split(','))
+        if (k.Trim() != "") cuts[k.Trim().ToLower(tr)] = quick[k.Trim().ToLower(tr)] = m[2].Replace("\r\n", " ");
   }
   void SyncShared() {
     if (!On("ortak")) return;
@@ -260,7 +269,7 @@ class App : Form {
   static string Greeting() { int h = DateTime.Now.Hour; return h < 11 ? "Günaydın" : h < 18 ? "İyi günler" : "İyi akşamlar"; }
   static string Polite(string t) {
     string[] map = {"olmaz","maalesef bu mümkün değildir","bekle","lütfen bekleyiniz","tamam","tabii ki","bilmiyorum","kontrol edip size bilgi vereceğim","hayır","maalesef hayır"};
-    for (int i = 0; i < map.Length; i += 2) t = Regex.Replace(t, "(?<!\\p{L})" + map[i] + "(?!\\p{L})", map[i+1], RegexOptions.IgnoreCase);
+    for (int i = 0; i < map.Length; i += 2) t = Regex.Replace(t, "(?<!lütfen )(?<!\\p{L})" + map[i] + "(?!\\p{L})", map[i+1], RegexOptions.IgnoreCase);
     return Fix(t);
   }
 
@@ -268,6 +277,21 @@ class App : Form {
   Hook keyHook, mouseHook;
   StringBuilder word = new StringBuilder();
   bool start, ended, skip;
+  StringBuilder raw = new StringBuilder();
+  // {imlec} varsa imleç oraya götürülür, yoksa sona boşluk eklenir
+  void Expand(int back, string val) {
+    int at = val.IndexOf("{imlec}"), left = 0;
+    if (at >= 0) { val = val.Remove(at, 7); left = val.Length - at; } else val += " ";
+    SendText(back, val);
+    if (left > 0) {
+      List<INPUT> keys = new List<INPUT>();
+      for (int i = 0; i < left * 2; i++) {
+        INPUT k = new INPUT(); k.type = 1; k.u.k.vk = 0x25; k.u.k.flags = (uint)(i % 2 == 0 ? 1 : 3); keys.Add(k);
+      }
+      SendInput((uint)keys.Count, keys.ToArray(), Marshal.SizeOf(typeof(INPUT)));
+    }
+    Count(); Reset();
+  }
   StringBuilder line = new StringBuilder();
   CheckBox caps, punct;
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
@@ -292,7 +316,7 @@ class App : Form {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int id);
   const string DefaultExcluded = "keepass,keepassxc,bitwarden,1password,windowsterminal,cmd,powershell,code,devenv,mstsc";
   IntPtr window;
-  void Reset() { skip = false; cmd = null; undoOld = null; word.Length = 0; line.Length = 0; start = false; ended = false; }
+  void Reset() { raw.Length = 0; skip = false; cmd = null; undoOld = null; word.Length = 0; line.Length = 0; start = false; ended = false; }
   static bool Down(int k) { return (GetAsyncKeyState(k) & 0x8000) != 0; }
   static void Add(List<INPUT> list, ushort vk, ushort ch) {
     for (int up = 0; up < 2; up++) {
@@ -319,7 +343,7 @@ class App : Form {
   }
   IntPtr OnMouse(int n, IntPtr w, IntPtr l) {
     int msg = (int)w;
-    if (n >= 0 && (msg == 0x201 || msg == 0x204 || msg == 0x207)) Reset();
+    if (n >= 0 && (msg == 0x201 || msg == 0x204 || msg == 0x207)) { Reset(); start = true; }
     return CallNextHookEx(IntPtr.Zero, n, w, l);
   }
   IntPtr OnKey(int n, IntPtr w, IntPtr l) {
@@ -332,7 +356,7 @@ class App : Form {
   bool Handle_(uint vk, uint sc) {
     if (!live.Checked || (vk >= 0xA0 && vk <= 0xA5) || (vk >= 0x10 && vk <= 0x12) || vk == 0x14) return false;
     IntPtr now = GetForegroundWindow();
-    if (now != window) { Reset(); window = now; excluded = Excluded(now); UpdateIcon(); }
+    if (now != window) { Reset(); start = true; window = now; excluded = Excluded(now); UpdateIcon(); }
     if (excluded) return false;
     if (ContainsFocus) return false;
     bool altGr = Down(0xA5);
@@ -341,6 +365,7 @@ class App : Form {
     if (skip && vk == 8) return false;
     if (skip && vk == 13) { Reset(); start = true; return false; }
     if (vk == 8 && uo != null) { SendText(un.Length, uo); line.Length = 0; word.Length = 0; return true; }
+    if (vk == 8 && raw.Length > 0) raw.Length--;
     if (vk == 8 && cmd != null) { if (cmd.Length > 0) cmd.Length--; else cmd = null; return false; }
     if (vk == 8) {
       if (line.Length == 0) { Reset(); return false; }
@@ -378,12 +403,18 @@ class App : Form {
     if (c == '#') { Reset(); skip = true; return false; }
     if (skip) { if (c == ' ') Reset(); return false; }
     if (cmd != null) {
-      if (char.IsLetter(c)) { cmd.Append(c); return false; }
+      if (char.IsLetterOrDigit(c)) { cmd.Append(c); return false; }
       string key = cmd.ToString().ToLower(tr), val; int back = cmd.Length + 1; cmd = null;
       if (c == ' ' && (cuts.TryGetValue(key, out val) || (key == "s" && (val = Greeting()) != null))) {
-        SendText(back, val + " "); Count(); line.Length = 0; word.Length = 0; start = false; return true;
+        Expand(back, val); return true;
       }
       if (c == ' ') { Reset(); return false; }
+    }
+    if (On("kisa")) {
+      string msg;
+      if (c == ' ' && raw.Length > 0 && quick.TryGetValue(raw.ToString().ToLower(tr), out msg)) { Expand(raw.Length, msg); return true; }
+      if (char.IsDigit(c) && raw.Length > 0) { raw.Append(c); line.Append(c); word.Length = 0; return false; }
+      if (char.IsLetterOrDigit(c)) raw.Append(c); else raw.Length = 0;
     }
     if (On("kisa") && word.Length == 0 && c.ToString() == Get("isaret", ">") && (line.Length == 0 || line[line.Length-1] == ' ')) { cmd = new StringBuilder(); return false; }
     if (char.IsLetter(c)) {
@@ -416,10 +447,12 @@ class App : Form {
   void FixSelection(Func<string,string> change) {
     if (ContainsFocus) { input.Text = change(input.Text); return; }
     if (Excluded(GetForegroundWindow())) { Say("Bu programda düzeltme kapalı."); return; }
-    string old = null;
+    string old = null; Image pic = null; StringCollection files = null;
     try {
       while (Down(0x2D)) Thread.Sleep(30);
-      if (Clipboard.ContainsText()) old = Clipboard.GetText();
+      if (Clipboard.ContainsFileDropList()) files = Clipboard.GetFileDropList();
+      else if (Clipboard.ContainsImage()) pic = Clipboard.GetImage();
+      else if (Clipboard.ContainsText()) old = Clipboard.GetText();
       Clipboard.Clear();
       string text = Copy();
       if (text.Trim() == "") { Say("Önce metni seçin."); return; }
@@ -430,7 +463,14 @@ class App : Form {
       SendKeys.SendWait("^v");
       Thread.Sleep(400);
     } catch (Exception ex) { Say(ex.Message); }
-    finally { try { if (!string.IsNullOrEmpty(old)) Clipboard.SetText(old); } catch { } Reset(); }
+    finally {
+      try {
+        if (files != null) Clipboard.SetFileDropList(files);
+        else if (pic != null) Clipboard.SetImage(pic);
+        else if (!string.IsNullOrEmpty(old)) Clipboard.SetText(old);
+      } catch { }
+      Reset();
+    }
   }
   protected override void WndProc(ref Message m) {
     if (m.Msg == 0x0312) {
@@ -450,14 +490,14 @@ class App : Form {
     ListBox l = new ListBox { Dock = DockStyle.Fill };
     f.Controls.Add(l); f.Controls.Add(q);
     List<string> all = new List<string>(cuts.Values);
-    string file = Path.Combine(dir, "yanitlar.txt");
-    if (File.Exists(file)) all.AddRange(File.ReadAllLines(file, Encoding.UTF8));
+    foreach (string[] m in LoadMsgs()) { string one = m[2].Replace("\r\n", " ¶ "); if (!all.Contains(one)) all.Add(one); }
     Action fill = () => { l.Items.Clear(); foreach (string x in all) if (x != "" && x.ToLower(tr).Contains(q.Text.ToLower(tr))) l.Items.Add(x); if (l.Items.Count > 0) l.SelectedIndex = 0; };
     Action pick = () => {
       if (l.SelectedItem == null) return;
-      string text = l.SelectedItem.ToString().Replace(" ¶ ", "\r\n");
+      string text = l.SelectedItem.ToString().Replace(" ¶ ", "\r\n").Replace("{imlec}", "");
       f.Close(); SetForegroundWindow(target); Thread.Sleep(150);
-      Clipboard.SetText(text); SendKeys.SendWait("^v"); Reset();
+      try { Clipboard.SetText(text); SendKeys.SendWait("^v"); } catch (Exception ex) { Say(ex.Message); }
+      Reset();
     };
     q.TextChanged += delegate { fill(); };
     l.DoubleClick += delegate { pick(); };
@@ -527,6 +567,127 @@ class App : Form {
   }
   string Today() { return Get("gun", "") == DateTime.Today.ToString("yyyyMMdd") ? Get("sayac", "0") : "0"; }
 
+  // ---- Hazır mesajlar: ad, kategori, mesaj, kısayollar ----
+  static string MsgFile { get { return Path.Combine(dir, "yanitlar.txt"); } }
+  static string Mine { get { return Environment.UserName.ToLower(tr) + ".canned mesajları"; } }
+  static List<string[]> LoadMsgs() {
+    List<string[]> all = new List<string[]>();
+    if (File.Exists(MsgFile)) foreach (string x in File.ReadAllLines(MsgFile, Encoding.UTF8)) {
+      if (x.Trim() == "") continue;
+      string[] p = x.Split('\t');
+      if (p.Length < 4) p = new string[] { x.Length > 30 ? x.Substring(0, 30) : x, Mine, x, "" };
+      p[2] = p[2].Replace(" ¶ ", "\r\n"); all.Add(p);
+    }
+    return all;
+  }
+  static void SaveMsgs(List<string[]> all) {
+    List<string> l = new List<string>();
+    foreach (string[] m in all) l.Add(Clean(m[0]) + "\t" + Clean(m[1]) + "\t" + Clean(m[2]) + "\t" + Clean(m[3]));
+    File.WriteAllLines(MsgFile, l.ToArray(), Encoding.UTF8);
+    LoadCuts();
+  }
+  static string Clean(string s) { return s.Replace("\r\n", "\n").Replace("\n", " ¶ ").Replace("\t", " "); }
+
+  // Excel'in açtığı "XML Elektronik Tablosu 2003" biçimi (.xls)
+  const string Ns = "urn:schemas-microsoft-com:office:spreadsheet";
+  static readonly string[] Heads = { "Ad", "Kategori", "Mesaj", "Kısayollar" };
+  static void Export(string path, List<string[]> all) {
+    XmlWriterSettings set = new XmlWriterSettings { Indent = true, Encoding = Encoding.UTF8 };
+    using (XmlWriter w = XmlWriter.Create(path, set)) {
+      w.WriteStartDocument();
+      w.WriteProcessingInstruction("mso-application", "progid=\"Excel.Sheet\"");
+      w.WriteStartElement("Workbook", Ns); w.WriteAttributeString("xmlns", "ss", null, Ns);
+      w.WriteStartElement("Worksheet", Ns); w.WriteAttributeString("ss", "Name", Ns, "Hazir mesajlar");
+      w.WriteStartElement("Table", Ns);
+      List<string[]> rows = new List<string[]>(); rows.Add(Heads); rows.AddRange(all);
+      foreach (string[] r in rows) {
+        w.WriteStartElement("Row", Ns);
+        foreach (string v in r) {
+          w.WriteStartElement("Cell", Ns); w.WriteStartElement("Data", Ns);
+          w.WriteAttributeString("ss", "Type", Ns, "String"); w.WriteString(v);
+          w.WriteEndElement(); w.WriteEndElement();
+        }
+        w.WriteEndElement();
+      }
+      w.WriteEndElement(); w.WriteEndElement(); w.WriteEndElement();
+    }
+  }
+  static int Import(string path, List<string[]> all) {
+    XmlDocument doc = new XmlDocument(); doc.XmlResolver = null;
+    try { doc.Load(path); }
+    catch (XmlException) { throw new Exception("Bu dosya okunamadı. Excel'de 'Farklı kaydet' ile 'XML Elektronik Tablosu 2003' seçip yeniden deneyin."); }
+    XmlNodeList sheets = doc.GetElementsByTagName("Worksheet", Ns);
+    if (sheets.Count == 0) throw new Exception("Dosyada Excel sayfası bulunamadı.");
+    int count = 0;
+    foreach (XmlElement row in ((XmlElement)sheets[0]).GetElementsByTagName("Row", Ns)) {
+      string[] m = { "", "", "", "" }; int i = 0;
+      foreach (XmlElement cell in row.GetElementsByTagName("Cell", Ns)) {
+        string at = cell.GetAttribute("Index", Ns); if (at != "") i = int.Parse(at) - 1;
+        if (i < 4) m[i] = cell.InnerText.Trim().Replace("\r\n", "\n").Replace("\n", "\r\n");
+        i++;
+      }
+      if (m[2] == "" || (m[0] == Heads[0] && m[2] == Heads[2])) continue;
+      if (m[0] == "") m[0] = m[2].Length > 30 ? m[2].Substring(0, 30) : m[2];
+      if (m[1] == "") m[1] = Mine;
+      int old = all.FindIndex(x => x[0] == m[0] && x[1] == m[1]);
+      if (old >= 0) all[old] = m; else all.Add(m);
+      count++;
+    }
+    return count;
+  }
+
+  static Label Caption(Control p, string text, int y) {
+    Label l = Put<Label>(p, text, 204, y, 390, 18); l.ForeColor = Ui.Mist; return l;
+  }
+  void MessagePage(Panel p) {
+    List<string[]> all = LoadMsgs(), shown = new List<string[]>();
+    string[] cur = null;
+    TextBox q = Put<TextBox>(p, "", 14, 4, 176, 26);
+    ListBox list = Put<ListBox>(p, "", 14, 36, 176, 292); list.IntegralHeight = false;
+    Caption(p, "Ad", 0); TextBox name = Put<TextBox>(p, "", 204, 20, 396, 26);
+    Caption(p, "Kategori", 52); ComboBox cat = Put<ComboBox>(p, "", 204, 72, 396, 28);
+    Caption(p, "Mesaj", 108); TextBox text = Put<TextBox>(p, "", 204, 128, 396, 170);
+    text.Multiline = true; text.Height = 170; text.ScrollBars = ScrollBars.Vertical; text.MaxLength = 0;
+    Caption(p, "Kısayollar (virgülle). Kısayolu yazıp boşluğa bas", 308); TextBox keys = Put<TextBox>(p, "", 204, 328, 396, 26);
+    Action<string[]> show = m => {
+      cur = m;
+      cat.Items.Clear(); cat.Items.Add(Mine);
+      foreach (string[] x in all) if (!cat.Items.Contains(x[1])) cat.Items.Add(x[1]);
+      name.Text = m == null ? "" : m[0]; cat.Text = m == null ? Mine : m[1];
+      text.Text = m == null ? "" : m[2]; keys.Text = m == null ? "" : m[3];
+    };
+    Action fill = () => {
+      list.Items.Clear(); shown.Clear();
+      foreach (string[] m in all) if (string.Join(" ", m).ToLower(tr).Contains(q.Text.ToLower(tr))) { shown.Add(m); list.Items.Add(m[0] + "  (" + m[1] + ")"); }
+    };
+    q.TextChanged += delegate { fill(); };
+    list.SelectedIndexChanged += delegate { if (list.SelectedIndex >= 0) show(shown[list.SelectedIndex]); };
+    Button_(p, "Yeni mesaj", 10, () => { list.ClearSelected(); show(null); name.Focus(); }).SetBounds(14, 336, 176, 32);
+    Button_(p, "Excel'den al", 14, () => {
+      using (OpenFileDialog d = new OpenFileDialog { Filter = "Excel (*.xls;*.xml)|*.xls;*.xml" }) {
+        if (d.ShowDialog(this) != DialogResult.OK) return;
+        List<string[]> next = new List<string[]>(all);
+        int n = Import(d.FileName, next);
+        all.Clear(); all.AddRange(next); SaveMsgs(all); show(null); fill(); Say(n + " mesaj alındı.");
+      }
+    }).SetBounds(14, 374, 86, 32);
+    Button_(p, "Aktar", 104, () => {
+      using (SaveFileDialog d = new SaveFileDialog { Filter = "Excel (*.xls)|*.xls", FileName = "hazir-mesajlar.xls" }) {
+        if (d.ShowDialog(this) != DialogResult.OK) return;
+        Export(d.FileName, all); Say("Dışa aktarıldı.");
+      }
+    }).SetBounds(104, 374, 86, 32);
+    Button_(p, "Kaydet", 10, () => {
+      if (name.Text.Trim() == "" || text.Text.Trim() == "") { Say("Ad ve mesaj boş olamaz."); return; }
+      string[] m = { name.Text.Trim(), cat.Text.Trim() == "" ? Mine : cat.Text.Trim(), text.Text.Trim(), keys.Text.Replace(">", "").Replace("#", "").Trim() };
+      int i = all.IndexOf(cur); if (i >= 0) all[i] = m; else all.Add(m);
+      cur = m; SaveMsgs(all); fill(); Say("Kaydedildi.");
+    }).SetBounds(204, 374, 160, 32);
+    Button_(p, "Sil", 370, () => { if (cur != null) { all.Remove(cur); SaveMsgs(all); show(null); fill(); } }).SetBounds(372, 374, 108, 32);
+    Button_(p, "Kopyala", 488, () => CopyText(text.Text)).SetBounds(488, 374, 112, 32);
+    show(null); fill();
+  }
+
   App() {
     Text = "Ata Asistan " + Version; ClientSize = new Size(720, 510); Icon = MakeIcon(Color.RoyalBlue); Font = new Font("Segoe UI", 10);
     StartPosition = FormStartPosition.CenterScreen; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; BackColor = Ui.Paper; ForeColor = Ui.Ink;
@@ -581,15 +742,7 @@ class App : Form {
     sign.SelectedIndexChanged += delegate { Set("isaret", sign.SelectedItem.ToString()); };
     Button_(p5, "Kaydet", 10, () => { File.WriteAllText(cutFile, ct.Text, Encoding.UTF8); LoadCuts(); Say("Kaydedildi."); });
 
-    string replyFile = Path.Combine(dir, "yanitlar.txt");
-    ListBox list = Put<ListBox>(p2, "", 10, 10, 492, 180); list.HorizontalScrollbar = true;
-    if (File.Exists(replyFile)) foreach (string s in File.ReadAllLines(replyFile, Encoding.UTF8)) if (s != "") list.Items.Add(s);
-    TextBox reply = Box(p2, 198, 120);
-    list.SelectedIndexChanged += delegate { if (list.SelectedItem != null) reply.Text = list.SelectedItem.ToString().Replace(" ¶ ", "\r\n"); };
-    Action save = () => { List<string> all = new List<string>(); foreach (object o in list.Items) all.Add(o.ToString()); File.WriteAllLines(replyFile, all.ToArray(), Encoding.UTF8); };
-    Button_(p2, "Ekle", 10, () => { if (reply.Text.Trim() != "") { list.Items.Add(reply.Text.Trim().Replace("\r\n", " ¶ ")); save(); } });
-    Button_(p2, "Sil", 128, () => { if (list.SelectedIndex >= 0) { list.Items.RemoveAt(list.SelectedIndex); save(); } });
-    Button_(p2, "Kopyala", 246, () => CopyText(reply.Text));
+    MessagePage(p2);
 
     string wordFile = Path.Combine(dir, "kelimeler.txt");
     TextBox own = Box(p3, 10, 310);
@@ -636,7 +789,7 @@ class App : Form {
     blue = Icon; gray = MakeIcon(Color.Gray);
     tray = new NotifyIcon { Icon = Icon, Text = "Ata Asistan", ContextMenuStrip = menu, Visible = true };
     tray.DoubleClick += delegate { open(); };
-    FormClosing += (s, e) => { if (!quitting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
+    FormClosing += (s, e) => { SaveCfg(); if (!quitting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
     toastTimer.Interval = 2500; toastTimer.Tick += delegate { toastTimer.Stop(); if (toast != null) toast.Hide(); };
 
     IntPtr h = Handle;
@@ -753,7 +906,7 @@ class App : Form {
       ReloadWords();
       if (On("acilis")) Splash();
       App app = new App();
-      try { app.Shortcut(); } catch { }
+      if (Get("kisayol", "") != "4") try { app.Shortcut(); Set("kisayol", "4"); } catch { }
       app.Say("Hazır. Düzeltmek için Insert tuşuna basın.");
       app.SyncShared();
       app.CheckUpdate(false);
