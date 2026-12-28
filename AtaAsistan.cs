@@ -1,4 +1,4 @@
-// Ata Asistan - Designed by atakajmer
+﻿// Ata Asistan - Designed by atakajmer
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -23,8 +23,8 @@ class Toast : Form {
 
 static class Ui {
   public static readonly Color Navy = Color.FromArgb(16,27,61), Cobalt = Color.FromArgb(59,91,255), Mint = Color.FromArgb(46,230,166),
-    Card = Color.FromArgb(21,34,42), Amber = Color.FromArgb(255,190,70), Sky = Color.FromArgb(70,140,255), Coral = Color.FromArgb(255,100,110),
-    Paper = Color.FromArgb(10,18,22), Ink = Color.FromArgb(232,236,250), Line = Color.FromArgb(50,66,76), Field = Color.FromArgb(14,24,30), Violet = Color.FromArgb(139,92,246), Mist = Color.FromArgb(170,181,215);
+    Side = Color.FromArgb(21,34,42), Card = Color.FromArgb(21,34,42), Paper = Color.FromArgb(10,18,22), Ink = Color.FromArgb(232,236,250),
+    Line = Color.FromArgb(50,66,76), Field = Color.FromArgb(14,24,30), Mist = Color.FromArgb(150,162,195), Active = Color.FromArgb(34,56,62);
   public static GraphicsPath Round(RectangleF r, float c) {
     GraphicsPath p = new GraphicsPath(); float d = c * 2;
     p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right-d, r.Y, d, d, 270, 90);
@@ -34,18 +34,12 @@ static class Ui {
   public static void Dark(Control root) {
     foreach (Control c in root.Controls) {
       if (c is TextBox || c is ListBox || c is ComboBox) { c.BackColor = Field; c.ForeColor = Ink; }
-      if (c is TextBox) { ((TextBox)c).BorderStyle = BorderStyle.None; Shape(c, 10); }
-      if (c is ListBox) { ((ListBox)c).BorderStyle = BorderStyle.None; Shape(c, 10); }
+      if (c is TextBox) ((TextBox)c).BorderStyle = BorderStyle.None;
+      if (c is ListBox) ((ListBox)c).BorderStyle = BorderStyle.None;
       if (c is ComboBox) ((ComboBox)c).FlatStyle = FlatStyle.Flat;
       Dark(c);
     }
   }
-  public static void Hex(Graphics g, Color c, float x, float y, float r) {
-    PointF[] p = new PointF[6];
-    for (int i = 0; i < 6; i++) p[i] = new PointF(x + r * (float)Math.Cos(Math.PI / 3 * i), y + r * (float)Math.Sin(Math.PI / 3 * i));
-    g.SmoothingMode = SmoothingMode.AntiAlias; using (Brush b = new SolidBrush(c)) g.FillPolygon(b, p);
-  }
-  // Simge: "ATA", altında "TexT" ve yanıp sönen imleç görünümü. Küçük boyutta yalnız "ATA".
   static void Word(Graphics g, string t, Color c, RectangleF to) {
     using (GraphicsPath p = new GraphicsPath()) using (FontFamily f = new FontFamily("Segoe UI")) using (Brush b = new SolidBrush(c)) {
       p.AddString(t, f, (int)FontStyle.Bold, 100, new PointF(0, 0), StringFormat.GenericTypographic);
@@ -54,20 +48,15 @@ static class Ui {
       g.FillPath(b, p);
     }
   }
+  // Simge: üstte "ATA", altta "TexT" ve imleç
   public static void Logo(Graphics g, float x, float y, float s, bool off) {
     g.SmoothingMode = SmoothingMode.AntiAlias;
     RectangleF r = new RectangleF(x, y, s, s);
-    Color mint = off ? Color.Gainsboro : Mint;
     using (GraphicsPath p = Round(r, s * .22f))
     using (LinearGradientBrush b = new LinearGradientBrush(r, off ? Color.DarkGray : Cobalt, off ? Color.DimGray : Navy, 60f)) g.FillPath(b, p);
-    if (s < 40) {
-      Word(g, "ATA", Color.White, new RectangleF(x+s*.08f, y+s*.22f, s*.84f, s*.42f));
-      using (Brush b = new SolidBrush(mint)) g.FillRectangle(b, x+s*.18f, y+s*.74f, s*.64f, s*.10f);
-      return;
-    }
-    Word(g, "ATA", Color.White, new RectangleF(x+s*.13f, y+s*.21f, s*.74f, s*.30f));
-    Word(g, "TexT", mint, new RectangleF(x+s*.17f, y+s*.62f, s*.54f, s*.19f));
-    using (Brush b = new SolidBrush(Color.White)) g.FillRectangle(b, x+s*.77f, y+s*.59f, s*.045f, s*.25f);
+    Word(g, "ATA", Color.White, new RectangleF(x+s*.13f, y+s*.18f, s*.74f, s*.32f));
+    Word(g, "TexT", off ? Color.Gainsboro : Mint, new RectangleF(x+s*.15f, y+s*.60f, s*.56f, s*.22f));
+    using (Brush b = new SolidBrush(Color.White)) g.FillRectangle(b, x+s*.78f, y+s*.57f, s*.06f, s*.28f);
   }
 }
 
@@ -88,7 +77,7 @@ class Flat : Button {
   public bool Primary;
   protected override void OnPaint(PaintEventArgs e) {
     Graphics g = e.Graphics; g.Clear(Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias;
-    using (GraphicsPath p = Ui.Round(new RectangleF(1, 1, Width - 3, Height - 3), (Height - 3) / 2f)) {
+    using (GraphicsPath p = Ui.Round(new RectangleF(1, 1, Width - 3, Height - 3), 9)) {
       using (Brush b = new SolidBrush(Primary ? Ui.Mint : Parent.BackColor)) g.FillPath(b, p);
       using (Pen n = new Pen(Ui.Mint, 1.5f)) g.DrawPath(n, p);
     }
@@ -97,27 +86,39 @@ class Flat : Button {
   }
 }
 
-// Sol menü düğmesi ve ana sayfa kartı: altıgen + yazı
+// Sol menü düğmesi (Wide = false) ve ana sayfa satırı (Wide = true)
 class Tile : Button {
-  public Color Hue; public bool Selected, Wide; public string Note;
+  public bool Selected, Wide, Divider; public string Note;
   protected override void OnPaint(PaintEventArgs e) {
-    Graphics g = e.Graphics; g.Clear(Wide ? Ui.Paper : Ui.Card); g.SmoothingMode = SmoothingMode.AntiAlias;
-    if (Wide || Selected) using (GraphicsPath p = Ui.Round(new RectangleF(0, 0, Width - 1, Height - 1), 18))
-      using (Brush b = new SolidBrush(Wide ? Ui.Card : Color.FromArgb(30, 60, 58))) g.FillPath(b, p);
+    Graphics g = e.Graphics; g.Clear(Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias;
     if (Wide) {
-      Ui.Hex(g, Hue, 34, 32, 16);
-      using (Font f = new Font("Segoe UI Semibold", 11)) TextRenderer.DrawText(g, Text, f, new Point(16, 60), Ui.Ink);
-      TextRenderer.DrawText(g, Note, Font, new Point(16, 86), Ui.Mist);
+      using (Font f = new Font("Segoe UI Semibold", 12)) TextRenderer.DrawText(g, Text, f, new Point(4, 24), Ui.Ink);
+      TextRenderer.DrawText(g, Note, Font, new Point(5, 58), Ui.Mist);
+      if (Divider) using (Pen n = new Pen(Ui.Line)) g.DrawLine(n, 8, Height - 2, Width, Height - 2);
     } else {
-      Ui.Hex(g, Hue, Width / 2f, 23, 12);
-      using (Font f = new Font("Segoe UI", 8.5f)) TextRenderer.DrawText(g, Text, f, new Rectangle(0, 40, Width, 20), Selected ? Ui.Ink : Ui.Mist, TextFormatFlags.HorizontalCenter);
+      using (GraphicsPath p = Ui.Round(new RectangleF(0, 0, Width - 1, Height - 1), 10))
+      using (Brush b = new SolidBrush(Selected ? Ui.Active : Ui.Field)) g.FillPath(b, p);
+      if (Selected) using (Brush b = new SolidBrush(Ui.Mint)) g.FillRectangle(b, 0, 10, 3, Height - 20);
+      TextRenderer.DrawText(g, Text, Font, new Rectangle(7, 0, Width - 9, Height), Selected ? Ui.Ink : Ui.Mist,
+        TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
     }
-    if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -5, -5));
+    if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -4, -4));
+  }
+}
+
+class Mic : Button {
+  protected override void OnPaint(PaintEventArgs e) {
+    Graphics g = e.Graphics; g.Clear(Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias;
+    using (Brush b = new SolidBrush(Ui.Active)) g.FillEllipse(b, 0, 0, Width - 1, Height - 1);
+    float x = Width / 2f;
+    using (GraphicsPath p = Ui.Round(new RectangleF(x - 5, 9, 10, 18), 5)) using (Brush b = new SolidBrush(Ui.Mint)) g.FillPath(b, p);
+    using (Pen n = new Pen(Ui.Mint, 2)) { g.DrawArc(n, x - 9, 13, 18, 18, 0, 180); g.DrawLine(n, x, 31, x, 36); g.DrawLine(n, x - 5, 36, x + 5, 36); }
+    if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, ClientRectangle);
   }
 }
 
 class App : Form {
-  const string Version = "1.3.0";
+  const string Version = "1.3.1";
   const string Repo = "goodfour32-jpg/ata-asistan";
   const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -176,9 +177,9 @@ class App : Form {
   }
   static string FixLine(string line) {
     string t = line.Trim();
-    if (t == "" || Regex.IsMatch(t, "https?:|www\\.|@")) return line;
+    if (t == "" || Regex.IsMatch(t, "https?:|www\\.|@|^#\\S*$")) return line;
     t = Regex.Replace(t, "[ \\t]+", " ");
-    t = Regex.Replace(t, "\\p{L}+", m => FixWord(m.Value));
+    t = Regex.Replace(t, "#\\S+|\\p{L}+", m => m.Value[0] == '#' ? m.Value : FixWord(m.Value));
     t = Regex.Replace(t, " ([,.;:!?])", "$1");
     t = Regex.Replace(t, "([,;!?])(?=\\p{L})", "$1 ");
     t = Regex.Replace(t, "^([Mm]erhaba|[Ss]elam|[Gg]ünaydın)(?= )", "$1,");
@@ -186,7 +187,7 @@ class App : Form {
     t = Regex.Replace(t, "(?<!\\p{L})(\\p{L}{2,}) (bey|hanım)(?!\\p{L})", m =>
       Regex.IsMatch(m.Groups[1].Value.ToLower(tr), "^(bir|bu|şu|ve|her|hangi|sayın|değerli|genç|yaşlı)$")
         ? m.Value : Cap(m.Groups[1].Value) + " " + Cap(m.Groups[2].Value));
-    if (char.IsLetter(t[t.Length-1]))
+    if (char.IsLetter(t[t.Length-1]) && !Regex.IsMatch(t, "#\\S*$"))
       t += Regex.IsMatch(t.ToLower(tr), "(^| )(m[ıiuü](s[ıiuü]n([ıiuü]z)?|y[ıiuü][mz]|yd[ıiuü]([mk]|n([ıiuü]z)?)?|ym[ıiuü]ş)?|nasılsın(ız)?|neden|niye|mıdır|midir|mudur|acaba)$") ? "?" : ".";
     return Regex.Replace(t, "(^|[.!?…] )(\\p{L})", m => m.Groups[1].Value + m.Groups[2].Value.ToUpper(tr));
   }
@@ -230,7 +231,16 @@ class App : Form {
     Dictionary<string,string> own = new Dictionary<string,string>();
     LoadPairs(Path.Combine(dir, "kisaltmalar.txt"), own);
     if (On("ortak")) LoadPairs(Path.Combine(dir, "ortak-kisaltmalar.txt"), cuts); else cuts.Clear();
-    foreach (var p in own) cuts[p.Key] = p.Value;
+    Dictionary<string,string> defaults = new Dictionary<string,string>();
+    foreach (string x in DefaultCuts.Split('\n')) {
+      string[] kv = x.TrimEnd('\r').Split(new char[] {'='}, 2); defaults[kv[0]] = kv[1];
+    }
+    // Değiştirilmemiş varsayılan satır, ortak listedeki yeni metni ezmesin
+    foreach (var p in own) {
+      string d;
+      if (cuts.ContainsKey(p.Key) && defaults.TryGetValue(p.Key, out d) && d == p.Value) continue;
+      cuts[p.Key] = p.Value;
+    }
   }
   void SyncShared() {
     if (!On("ortak")) return;
@@ -257,7 +267,7 @@ class App : Form {
   // ---- Anlık düzeltme ----
   Hook keyHook, mouseHook;
   StringBuilder word = new StringBuilder();
-  bool start, ended;
+  bool start, ended, skip;
   StringBuilder line = new StringBuilder();
   CheckBox caps, punct;
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
@@ -282,7 +292,7 @@ class App : Form {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int id);
   const string DefaultExcluded = "keepass,keepassxc,bitwarden,1password,windowsterminal,cmd,powershell,code,devenv,mstsc";
   IntPtr window;
-  void Reset() { cmd = null; undoOld = null; word.Length = 0; line.Length = 0; start = false; ended = false; }
+  void Reset() { skip = false; cmd = null; undoOld = null; word.Length = 0; line.Length = 0; start = false; ended = false; }
   static bool Down(int k) { return (GetAsyncKeyState(k) & 0x8000) != 0; }
   static void Add(List<INPUT> list, ushort vk, ushort ch) {
     for (int up = 0; up < 2; up++) {
@@ -328,6 +338,8 @@ class App : Form {
     bool altGr = Down(0xA5);
     if (Down(0x5B) || (!altGr && (Down(0x11) || Down(0x12)))) { Reset(); return false; }
     string uo = undoOld, un = undoNew; undoOld = null;
+    if (skip && vk == 8) return false;
+    if (skip && vk == 13) { Reset(); start = true; return false; }
     if (vk == 8 && uo != null) { SendText(un.Length, uo); line.Length = 0; word.Length = 0; return true; }
     if (vk == 8 && cmd != null) { if (cmd.Length > 0) cmd.Length--; else cmd = null; return false; }
     if (vk == 8) {
@@ -363,6 +375,8 @@ class App : Form {
     StringBuilder buf = new StringBuilder(8);
     if (ToUnicodeEx(vk, sc, state, buf, 8, 4, GetKeyboardLayout(GetWindowThreadProcessId(now, IntPtr.Zero))) != 1) { Reset(); return false; }
     char c = buf[0];
+    if (c == '#') { Reset(); skip = true; return false; }
+    if (skip) { if (c == ' ') Reset(); return false; }
     if (cmd != null) {
       if (char.IsLetter(c)) { cmd.Append(c); return false; }
       string key = cmd.ToString().ToLower(tr), val; int back = cmd.Length + 1; cmd = null;
@@ -401,14 +415,14 @@ class App : Form {
   }
   void FixSelection(Func<string,string> change) {
     if (ContainsFocus) { input.Text = change(input.Text); return; }
+    if (Excluded(GetForegroundWindow())) { Say("Bu programda düzeltme kapalı."); return; }
     string old = null;
     try {
       while (Down(0x2D)) Thread.Sleep(30);
       if (Clipboard.ContainsText()) old = Clipboard.GetText();
       Clipboard.Clear();
       string text = Copy();
-      if (text == "") { SendKeys.SendWait("^a"); Thread.Sleep(100); text = Copy(); }
-      if (text.Trim() == "") { Say("Düzeltilecek metin bulunamadı."); return; }
+      if (text.Trim() == "") { Say("Önce metni seçin."); return; }
       if (text.Length > 5000) { Say("En fazla 5000 karakter seçin."); return; }
       Say("Düzeltiliyor...");
       Clipboard.SetText(change(text));
@@ -433,7 +447,7 @@ class App : Form {
     if (finder != null) finder.Dispose();
     Form f = finder = new Form { Text = "Ata hızlı yanıt", ClientSize = new Size(520, 260), StartPosition = FormStartPosition.CenterScreen, TopMost = true, FormBorderStyle = FormBorderStyle.FixedToolWindow, KeyPreview = true, Font = Font, BackColor = Ui.Paper };
     TextBox q = new TextBox { Dock = DockStyle.Top };
-    ListBox l = new ListBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, ForeColor = Ui.Ink };
+    ListBox l = new ListBox { Dock = DockStyle.Fill };
     f.Controls.Add(l); f.Controls.Add(q);
     List<string> all = new List<string>(cuts.Values);
     string file = Path.Combine(dir, "yanitlar.txt");
@@ -453,7 +467,7 @@ class App : Form {
       else if (e.KeyCode == Keys.Down && l.SelectedIndex < l.Items.Count - 1) { l.SelectedIndex++; e.Handled = true; }
       else if (e.KeyCode == Keys.Up && l.SelectedIndex > 0) { l.SelectedIndex--; e.Handled = true; }
     };
-    Ui.Dark(f); f.ForeColor = Ui.Ink; fill(); f.Show(); SetForegroundWindow(f.Handle); q.Focus();
+    Ui.Dark(f); fill(); f.Show(); SetForegroundWindow(f.Handle); q.Focus();
   }
   void QuickMenu() {
     IntPtr target = GetForegroundWindow();
@@ -478,8 +492,6 @@ class App : Form {
     toast = new Toast { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, ShowInTaskbar = false,
       Size = new Size(320, 80), BackColor = Ui.Navy, Location = new Point(a.Right - 332, a.Bottom - 92) };
     toast.Controls.Add(new Label { Text = "Ata Asistan\n" + text, Dock = DockStyle.Fill, ForeColor = Color.White, TextAlign = ContentAlignment.MiddleCenter });
-    toast.Controls.Add(new Panel { Dock = DockStyle.Left, Width = 6, BackColor = Ui.Mint });
-    using (GraphicsPath p = Ui.Round(new RectangleF(0, 0, 320, 80), 12)) toast.Region = new Region(p);
     toast.Show(); toast.Refresh();
     toastTimer.Stop(); toastTimer.Start();
   }
@@ -503,26 +515,31 @@ class App : Form {
   }
 
   [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
+  // Windows sesle yazma (Win+H)
+  void Dictate() {
+    input.Focus();
+    List<INPUT> keys = new List<INPUT>();
+    ushort[] vks = { 0x5B, 0x48, 0x48, 0x5B };
+    for (int i = 0; i < 4; i++) {
+      INPUT k = new INPUT(); k.type = 1; k.u.k.vk = vks[i]; k.u.k.flags = (uint)(i > 1 ? 2 : 0); keys.Add(k);
+    }
+    SendInput((uint)keys.Count, keys.ToArray(), Marshal.SizeOf(typeof(INPUT)));
+  }
+  string Today() { return Get("gun", "") == DateTime.Today.ToString("yyyyMMdd") ? Get("sayac", "0") : "0"; }
+
   App() {
-    Text = "Ata Asistan " + Version; ClientSize = new Size(700, 500); Icon = MakeIcon(Color.RoyalBlue); Font = new Font("Segoe UI", 10);
+    Text = "Ata Asistan " + Version; ClientSize = new Size(720, 510); Icon = MakeIcon(Color.RoyalBlue); Font = new Font("Segoe UI", 10);
     StartPosition = FormStartPosition.CenterScreen; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; BackColor = Ui.Paper; ForeColor = Ui.Ink;
-    Panel host = new Panel { Dock = DockStyle.Fill }, side = new Panel { Dock = DockStyle.Left, Width = 96, BackColor = Ui.Card };
-    Label title = new Label { Dock = DockStyle.Top, Height = 90, Padding = new Padding(2, 8, 0, 0), Font = new Font("Segoe UI Semibold", 20) };
+    Panel host = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Paper }, side = new Panel { Dock = DockStyle.Left, Width = 104, BackColor = Ui.Side };
+    Label title = new Label { Dock = DockStyle.Top, Height = 90, Padding = new Padding(14, 8, 0, 0), Font = new Font("Segoe UI Semibold", 21) };
     Controls.Add(host); Controls.Add(title); Controls.Add(side);
-    string[] names = { "Ana sayfa", "Hazır yanıtlar", "Kısaltmalarım", "Kendi kelimelerim", "Ayarlar" };
-    string[] shorts = { "Ana sayfa", "Yanıtlar", "Kısaltma", "Kelimeler", "Ayarlar" };
-    Color[] hues = { Ui.Mint, Ui.Amber, Ui.Sky, Ui.Coral, Ui.Mist };
+    string[] names = { "Ana sayfa", "Hazır mesajlar", "Kısaltmalarım", "Kendi kelimelerim", "Ayarlar" };
+    string[] shorts = { "Ana sayfa", "Hazır\nmesajlar", "Kısaltma", "Kelimeler", "Ayarlar" };
     Panel[] pages = new Panel[names.Length]; Tile[] nav = new Tile[names.Length];
     title.Paint += (s, e) => {
-      Ui.Hex(e.Graphics, Color.FromArgb(18, 44, 44), title.Width - 55, 26, 68);
-      Ui.Hex(e.Graphics, Color.FromArgb(24, 62, 56), title.Width - 122, 68, 30);
-      if (pages[0] != null && pages[0].Visible)
-        TextRenderer.DrawText(e.Graphics, "Bugün " + (Get("gun", "") == DateTime.Today.ToString("yyyyMMdd") ? Get("sayac", "0") : "0") + " düzeltme yaptın", Font, new Point(6, 54), Ui.Mist);
+      if (pages[0] != null && pages[0].Visible) TextRenderer.DrawText(e.Graphics, "Bugün " + Today() + " düzeltme yaptın", Font, new Point(16, 58), Ui.Mist);
     };
-    side.Paint += (s, e) => {
-      Ui.Hex(e.Graphics, Ui.Mint, 48, 42, 26);
-      using (Font f = new Font("Segoe UI", 16, FontStyle.Bold)) TextRenderer.DrawText(e.Graphics, "A", f, new Rectangle(0, 26, 96, 32), Ui.Paper, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-    };
+    side.Paint += (s, e) => Ui.Logo(e.Graphics, 18, 8, 64, false);
     Action<int> go = n => {
       for (int i = 0; i < pages.Length; i++) { pages[i].Visible = i == n; nav[i].Selected = i == n; nav[i].Invalidate(); }
       title.Text = n == 0 ? Greeting() : names[n]; title.Invalidate();
@@ -530,20 +547,30 @@ class App : Form {
     for (int i = 0; i < names.Length; i++) {
       int n = i;
       pages[i] = new Panel { Dock = DockStyle.Fill }; host.Controls.Add(pages[i]);
-      nav[i] = Put<Tile>(side, shorts[i], 8, 88 + i * 70, 80, 64); nav[i].Hue = hues[i]; nav[i].AccessibleName = names[i];
+      nav[i] = Put<Tile>(side, shorts[i], 0, 88 + i * 62, 96, 54); nav[i].AccessibleName = names[i];
       nav[i].Click += delegate { go(n); };
     }
     go(0);
     VisibleChanged += delegate { title.Invalidate(); };
     Panel p1 = pages[0], p2 = pages[1], p5 = pages[2], p3 = pages[3], p4 = pages[4];
-    Panel card = Put<Panel>(p1, "", 4, 0, 352, 390); card.BackColor = Ui.Card; Ui.Shape(card, 22);
-    Label quick = Put<Label>(card, "Hızlı düzelt", 16, 12, 300, 26); quick.Font = new Font("Segoe UI Semibold", 12); quick.ForeColor = Ui.Mint;
+
+    Panel card = Put<Panel>(p1, "", 14, 0, 364, 406); card.BackColor = Ui.Card; Ui.Shape(card, 16);
+    Panel field = Put<Panel>(card, "", 16, 16, 332, 308); field.BackColor = Ui.Field; Ui.Shape(field, 12);
+    input = Put<TextBox>(field, "", 14, 14, 304, 236); input.Multiline = true; input.Height = 236; input.MaxLength = 0;
+    Label hint = Put<Label>(field, "Metnini yaz veya yapıştır", 16, 14, 260, 24); hint.ForeColor = Ui.Mist; hint.BackColor = Ui.Field; hint.BringToFront();
+    hint.Click += delegate { input.Focus(); };
+    input.TextChanged += delegate { hint.Visible = input.Text == ""; };
+    Mic mic = Put<Mic>(field, "", 276, 256, 44, 44); mic.AccessibleName = "Sesle yaz";
+    mic.Click += delegate { Dictate(); };
+    Button_(card, "Düzelt", 10, () => input.Text = Fix(input.Text)).SetBounds(16, 340, 224, 48);
+    Button_(card, "Kopyala", 128, () => CopyText(input.Text)).SetBounds(248, 340, 100, 48);
     string[] notes = { "Sık kullandıkların", ">selam, >bekle", "Sözlüğünü büyüt" };
     for (int i = 1; i <= 3; i++) {
       int n = i;
-      Tile t = Put<Tile>(p1, names[i], 372, (i - 1) * 134, 204, 122); t.Wide = true; t.Hue = hues[i]; t.Note = notes[i - 1];
+      Tile t = Put<Tile>(p1, names[i], 394, (i - 1) * 134, 222, 122); t.Wide = true; t.Divider = i < 3; t.Note = notes[i - 1];
       t.Click += delegate { go(n); };
     }
+
     string cutFile = Path.Combine(dir, "kisaltmalar.txt");
     if (!File.Exists(cutFile)) File.WriteAllText(cutFile, DefaultCuts, Encoding.UTF8);
     LoadCuts();
@@ -553,10 +580,6 @@ class App : Form {
     sign.Items.AddRange(new object[] { ">", ".", "/" }); sign.SelectedItem = Get("isaret", ">");
     sign.SelectedIndexChanged += delegate { Set("isaret", sign.SelectedItem.ToString()); };
     Button_(p5, "Kaydet", 10, () => { File.WriteAllText(cutFile, ct.Text, Encoding.UTF8); LoadCuts(); Say("Kaydedildi."); });
-
-    input = Box(card, 46, 260); input.SetBounds(16, 46, 320, 260);
-    Button_(card, "Düzelt", 10, () => input.Text = Fix(input.Text)).SetBounds(16, 324, 214, 44);
-    Button_(card, "Kopyala", 128, () => CopyText(input.Text)).SetBounds(240, 324, 96, 44);
 
     string replyFile = Path.Combine(dir, "yanitlar.txt");
     ListBox list = Put<ListBox>(p2, "", 10, 10, 492, 180); list.HorizontalScrollbar = true;
@@ -577,6 +600,15 @@ class App : Form {
     Action<string, int> head = (t, y) => { Label h2 = Put<Label>(p4, t, 16, y, 300, 26); h2.Font = new Font("Segoe UI Semibold", 12); h2.ForeColor = Ui.Mint; };
     head("Yazım", 4); head("Kısayollar", 184); head("Genel", 300);
     live = Option(p4, "Yazarken anlık düzeltme", "anlik", 32);
+    caps = Option(p4, "Cümle başı büyük harf", "buyuk", 60);
+    punct = Option(p4, "Enter'da cümle sonu noktalaması", "nokta", 88);
+    Option(p4, "Geri alma (hemen Backspace)", "geri", 116);
+    Put<Label>(p4, "Kapalı kalacak programlar:", 16, 148, 176, 24);
+    TextBox ex = Put<TextBox>(p4, Get("haric", DefaultExcluded), 196, 146, 280, 26);
+    ex.Leave += delegate { Set("haric", ex.Text); window = IntPtr.Zero; };
+    Option(p4, "Kısaltmalar (>selam, >s)", "kisa", 212);
+    Option(p4, "Uçan yanıt kutusu (Ctrl+Shift+Boşluk)", "ucan", 240);
+    Option(p4, "Hızlı menü (Ctrl+Shift+Insert)", "menu", 268);
     CheckBox auto = Put<Toggle>(p4, "Bilgisayar açılınca başlat", 16, 328, 460, 28);
     using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey)) auto.Checked = k.GetValue("AtaAsistan") != null;
     auto.CheckedChanged += delegate {
@@ -584,21 +616,12 @@ class App : Form {
         if (auto.Checked) k.SetValue("AtaAsistan", "\"" + Application.ExecutablePath + "\""); else k.DeleteValue("AtaAsistan", false);
       }
     };
-    caps = Option(p4, "Cümle başı büyük harf", "buyuk", 60);
-    punct = Option(p4, "Enter'da cümle sonu noktalaması", "nokta", 88);
-    Option(p4, "Kısaltmalar (>selam, >s)", "kisa", 212);
-    Option(p4, "Geri alma (hemen Backspace)", "geri", 116);
-    Option(p4, "Uçan yanıt kutusu (Ctrl+Shift+Boşluk)", "ucan", 240);
-    Option(p4, "Hızlı menü (Ctrl+Shift+Insert)", "menu", 268);
     Option(p4, "Kapalıyken gri simge", "gosterge", 356);
     Option(p4, "Açılış ekranı", "acilis", 384);
     Option(p4, "Ortak kelime ve kısaltmaları al (açılışta)", "ortak", 412).CheckedChanged += delegate { ReloadWords(); LoadCuts(); SyncShared(); };
-    Put<Label>(p4, "Kapalı kalacak programlar:", 16, 148, 176, 24);
-    TextBox ex = Put<TextBox>(p4, Get("haric", DefaultExcluded), 196, 146, 280, 26);
-    ex.Leave += delegate { Set("haric", ex.Text); window = IntPtr.Zero; };
     Put<Flat>(p4, "Güncellemeleri denetle", 16, 450, 220, 34).Click += delegate { CheckUpdate(true); };
     Label stats = Put<Label>(p4, "", 16, 492, 460, 66);
-    VisibleChanged += delegate { stats.Text = "Bugün " + (Get("gun", "") == DateTime.Today.ToString("yyyyMMdd") ? Get("sayac", "0") : "0") + " düzeltme yaptım\nSürüm " + Version + "\nDesigned by atakajmer"; };
+    VisibleChanged += delegate { stats.Text = "Bugün " + Today() + " düzeltme yaptım\nSürüm " + Version + "\nDesigned by atakajmer"; };
 
     Ui.Dark(host);
     int night = 1; try { DwmSetWindowAttribute(Handle, 20, ref night, 4); } catch { }
@@ -639,7 +662,7 @@ class App : Form {
   void Quit() { SaveCfg(); quitting = true; tray.Visible = false; Application.Exit(); }
 
   void Shortcut() {
-    string ico = Path.Combine(dir, "ata3.ico");
+    string ico = Path.Combine(dir, "ata4.ico");
     MemoryStream ms = new MemoryStream();
     using (Bitmap big = new Bitmap(256, 256)) { using (Graphics g = Graphics.FromImage(big)) Ui.Logo(g, 0, 0, 255, false); big.Save(ms, System.Drawing.Imaging.ImageFormat.Png); }
     using (BinaryWriter b = new BinaryWriter(File.Create(ico))) {
@@ -674,19 +697,24 @@ class App : Form {
   void Download(string v) {
     string exe = Application.ExecutablePath, tmp = exe + ".new", url = "https://github.com/" + Repo + "/releases/download/v" + v + "/AtaAsistan.exe";
     WebClient w = Client();
+    Action<Exception> fail = ex => { updating = false; MessageBox.Show("Güncelleme başarısız: " + ex.Message, "Ata Asistan"); };
     w.DownloadFileCompleted += (s, e) => {
-      try {
-        if (e.Error != null) throw e.Error;
-        string expected = Client().DownloadString(url + ".sha256").Trim().ToLowerInvariant(), actual;
-        using (SHA256 sha = SHA256.Create()) using (FileStream f = File.OpenRead(tmp)) actual = BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
-        if (expected != actual) throw new Exception("İndirilen dosya doğrulanamadı.");
-        File.Delete(exe + ".old");
-        File.Move(exe, exe + ".old");
-        try { File.Move(tmp, exe); } catch { File.Move(exe + ".old", exe); throw; }
-        mutex.Dispose();
-        Process.Start(exe);
-        Quit();
-      } catch (Exception ex) { updating = false; MessageBox.Show("Güncelleme başarısız: " + ex.Message, "Ata Asistan"); }
+      if (e.Error != null) { fail(e.Error); return; }
+      WebClient h = Client();
+      h.DownloadStringCompleted += (s2, e2) => {
+        try {
+          string expected = e2.Result.Trim().ToLowerInvariant(), actual;
+          using (SHA256 sha = SHA256.Create()) using (FileStream f = File.OpenRead(tmp)) actual = BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
+          if (expected != actual) throw new Exception("İndirilen dosya doğrulanamadı.");
+          File.Delete(exe + ".old");
+          File.Move(exe, exe + ".old");
+          try { File.Move(tmp, exe); } catch { File.Move(exe + ".old", exe); throw; }
+          mutex.Dispose();
+          Process.Start(exe);
+          Quit();
+        } catch (Exception ex) { fail(ex); }
+      };
+      h.DownloadStringAsync(new Uri(url + ".sha256"));
     };
     Say("Güncelleme indiriliyor...");
     w.DownloadFileAsync(new Uri(url), tmp);
