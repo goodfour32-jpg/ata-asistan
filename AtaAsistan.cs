@@ -24,37 +24,47 @@ class Toast : Form {
 }
 
 static class Ui {
-  public static Color Navy = Color.FromArgb(16,27,61), Cobalt = Color.FromArgb(75,107,255), Mint = Color.FromArgb(46,230,166),
-    Danger = Color.FromArgb(255,107,129), Side = Color.FromArgb(17,28,37), Card = Color.FromArgb(20,34,45),
-    Paper = Color.FromArgb(11,18,24), Ink = Color.FromArgb(235,241,250), Line = Color.FromArgb(43,68,88),
-    Field = Color.FromArgb(26,44,59), Mist = Color.FromArgb(143,166,191), Active = Color.FromArgb(30,56,70),
-    BtnInk = Color.FromArgb(9,19,24);
+  public static Color Navy = Color.FromArgb(14,22,48), Cobalt = Color.FromArgb(75,107,255), Mint = Color.FromArgb(46,230,166),
+    Danger = Color.FromArgb(255,107,129), Side = Color.FromArgb(12,18,24), Card = Color.FromArgb(18,28,38),
+    Paper = Color.FromArgb(9,14,19), Ink = Color.FromArgb(238,242,250), Line = Color.FromArgb(40,60,76),
+    Field = Color.FromArgb(20,33,44), Mist = Color.FromArgb(136,156,178), Active = Color.FromArgb(24,45,56),
+    NavIdle = Color.FromArgb(14,21,28), BtnInk = Color.FromArgb(9,16,20);
+
+  public static readonly string FontName = PickFont();
+  static string PickFont() {
+    try {
+      foreach (FontFamily ff in FontFamily.Families)
+        if (string.Equals(ff.Name, "Inter", StringComparison.OrdinalIgnoreCase)) return "Inter";
+    } catch { }
+    return "Segoe UI";
+  }
+  public static Font F(float size, FontStyle style) { return new Font(FontName, size, style); }
 
   public static void ApplyTheme(string name) {
     if (name == "mor") {
-      Navy = Color.FromArgb(22,19,44); Cobalt = Color.FromArgb(56,189,248); Mint = Color.FromArgb(167,139,250);
-      Danger = Color.FromArgb(251,113,133); Side = Color.FromArgb(21,19,38); Card = Color.FromArgb(27,24,48);
-      Paper = Color.FromArgb(14,13,24); Ink = Color.FromArgb(240,238,250); Line = Color.FromArgb(56,51,94);
-      Field = Color.FromArgb(35,32,61); Mist = Color.FromArgb(162,155,199); Active = Color.FromArgb(43,38,77);
-      BtnInk = Color.FromArgb(14,13,24);
+      Navy = Color.FromArgb(20,17,40); Cobalt = Color.FromArgb(56,189,248); Mint = Color.FromArgb(167,139,250);
+      Danger = Color.FromArgb(251,113,133); Side = Color.FromArgb(13,12,24); Card = Color.FromArgb(22,20,40);
+      Paper = Color.FromArgb(10,9,19); Ink = Color.FromArgb(240,238,250); Line = Color.FromArgb(52,47,86);
+      Field = Color.FromArgb(27,25,48); Mist = Color.FromArgb(154,148,190); Active = Color.FromArgb(38,34,68);
+      NavIdle = Color.FromArgb(16,15,28); BtnInk = Color.FromArgb(14,13,24);
     } else if (name == "zumrut") {
-      Navy = Color.FromArgb(12,32,26); Cobalt = Color.FromArgb(251,191,36); Mint = Color.FromArgb(52,211,153);
-      Danger = Color.FromArgb(248,113,113); Side = Color.FromArgb(15,30,26); Card = Color.FromArgb(19,39,34);
-      Paper = Color.FromArgb(9,19,17); Ink = Color.FromArgb(233,247,243); Line = Color.FromArgb(42,80,69);
-      Field = Color.FromArgb(25,51,44); Mist = Color.FromArgb(139,181,168); Active = Color.FromArgb(30,64,55);
-      BtnInk = Color.FromArgb(9,19,17);
+      Navy = Color.FromArgb(10,28,22); Cobalt = Color.FromArgb(251,191,36); Mint = Color.FromArgb(52,211,153);
+      Danger = Color.FromArgb(248,113,113); Side = Color.FromArgb(9,18,16); Card = Color.FromArgb(15,31,27);
+      Paper = Color.FromArgb(7,14,12); Ink = Color.FromArgb(233,247,243); Line = Color.FromArgb(36,70,60);
+      Field = Color.FromArgb(19,40,34); Mist = Color.FromArgb(130,172,160); Active = Color.FromArgb(24,54,46);
+      NavIdle = Color.FromArgb(11,22,19); BtnInk = Color.FromArgb(9,19,17);
     } else if (name == "gunduz") {
       Navy = Color.FromArgb(15,23,42); Cobalt = Color.FromArgb(37,99,235); Mint = Color.FromArgb(13,148,136);
       Danger = Color.FromArgb(225,29,72); Side = Color.FromArgb(226,232,240); Card = Color.FromArgb(255,255,255);
       Paper = Color.FromArgb(241,245,249); Ink = Color.FromArgb(15,23,42); Line = Color.FromArgb(203,213,225);
       Field = Color.FromArgb(248,250,252); Mist = Color.FromArgb(100,116,139); Active = Color.FromArgb(204,251,241);
-      BtnInk = Color.White;
+      NavIdle = Color.FromArgb(234,239,245); BtnInk = Color.White;
     } else {
-      Navy = Color.FromArgb(16,27,61); Cobalt = Color.FromArgb(75,107,255); Mint = Color.FromArgb(46,230,166);
-      Danger = Color.FromArgb(255,107,129); Side = Color.FromArgb(17,28,37); Card = Color.FromArgb(20,34,45);
-      Paper = Color.FromArgb(11,18,24); Ink = Color.FromArgb(235,241,250); Line = Color.FromArgb(43,68,88);
-      Field = Color.FromArgb(26,44,59); Mist = Color.FromArgb(143,166,191); Active = Color.FromArgb(30,56,70);
-      BtnInk = Color.FromArgb(9,19,24);
+      Navy = Color.FromArgb(14,22,48); Cobalt = Color.FromArgb(75,107,255); Mint = Color.FromArgb(46,230,166);
+      Danger = Color.FromArgb(255,107,129); Side = Color.FromArgb(12,18,24); Card = Color.FromArgb(18,28,38);
+      Paper = Color.FromArgb(9,14,19); Ink = Color.FromArgb(238,242,250); Line = Color.FromArgb(40,60,76);
+      Field = Color.FromArgb(20,33,44); Mist = Color.FromArgb(136,156,178); Active = Color.FromArgb(24,45,56);
+      NavIdle = Color.FromArgb(14,21,28); BtnInk = Color.FromArgb(9,16,20);
     }
   }
 
@@ -101,22 +111,32 @@ static class Ui {
     }
   }
   static void Word(Graphics g, string t, Color c, RectangleF to) {
-    using (GraphicsPath p = new GraphicsPath()) using (FontFamily f = new FontFamily("Segoe UI")) using (Brush b = new SolidBrush(c)) {
+    using (GraphicsPath p = new GraphicsPath()) using (FontFamily f = new FontFamily(FontName)) using (Brush b = new SolidBrush(c)) {
       p.AddString(t, f, (int)FontStyle.Bold, 100, new PointF(0, 0), StringFormat.GenericTypographic);
       RectangleF r = p.GetBounds();
       using (Matrix m = new Matrix(r, new PointF[] { new PointF(to.Left, to.Top), new PointF(to.Right, to.Top), new PointF(to.Left, to.Bottom) })) p.Transform(m);
       g.FillPath(b, p);
     }
   }
-  // Simge: üstte "ATA", altta "TexT" ve imleç
+  // Modern premium squircle logo: "ATA" + mint "TexT" + imleç çizgisi
   public static void Logo(Graphics g, float x, float y, float s, bool off) {
     g.SmoothingMode = SmoothingMode.AntiAlias;
     RectangleF r = new RectangleF(x, y, s, s);
-    using (GraphicsPath p = Round(r, s * .22f))
-    using (LinearGradientBrush b = new LinearGradientBrush(r, off ? Color.DarkGray : Cobalt, off ? Color.DimGray : Navy, 60f)) g.FillPath(b, p);
-    Word(g, "ATA", Color.White, new RectangleF(x+s*.13f, y+s*.18f, s*.74f, s*.32f));
-    Word(g, "TexT", off ? Color.Gainsboro : Mint, new RectangleF(x+s*.15f, y+s*.60f, s*.56f, s*.22f));
-    using (Brush b = new SolidBrush(Color.White)) g.FillRectangle(b, x+s*.78f, y+s*.57f, s*.06f, s*.28f);
+    using (GraphicsPath p = Round(r, s * .25f))
+    using (LinearGradientBrush b = new LinearGradientBrush(r, off ? Color.FromArgb(120,126,134) : Cobalt, off ? Color.FromArgb(72,78,86) : Navy, 55f))
+      g.FillPath(b, p);
+    using (GraphicsPath inner = Round(new RectangleF(x + s*.03f, y + s*.03f, s*.94f, s*.94f), s * .23f))
+    using (Pen pen = new Pen(Color.FromArgb(off ? 60 : 75, 255, 255, 255), Math.Max(1f, s * .025f)))
+      g.DrawPath(pen, inner);
+    if (!off) {
+      using (GraphicsPath glow = Round(new RectangleF(x+s*.10f, y+s*.08f, s*.80f, s*.40f), s*.18f))
+      using (LinearGradientBrush gb = new LinearGradientBrush(new RectangleF(x, y, s, s*.5f), Color.FromArgb(40,255,255,255), Color.FromArgb(0,255,255,255), 90f))
+        g.FillPath(gb, glow);
+    }
+    Word(g, "ATA", Color.White, new RectangleF(x+s*.14f, y+s*.19f, s*.72f, s*.31f));
+    Word(g, "TexT", off ? Color.Gainsboro : Mint, new RectangleF(x+s*.15f, y+s*.60f, s*.55f, s*.21f));
+    using (GraphicsPath cur = Round(new RectangleF(x+s*.77f, y+s*.56f, s*.065f, s*.29f), s*.03f))
+    using (Brush b = new SolidBrush(off ? Color.Gainsboro : Mint)) g.FillPath(b, cur);
   }
 }
 
@@ -153,14 +173,17 @@ class Tile : Button {
   protected override void OnPaint(PaintEventArgs e) {
     Graphics g = e.Graphics; g.Clear(Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias;
     if (Wide) {
-      using (Font f = new Font("Segoe UI Semibold", 12)) TextRenderer.DrawText(g, Text, f, new Point(4, 24), Ui.Ink);
+      using (Font f = Ui.F(12, FontStyle.Bold)) TextRenderer.DrawText(g, Text, f, new Point(4, 24), Ui.Ink);
       TextRenderer.DrawText(g, Note, Font, new Point(5, 58), Ui.Mist);
       if (Divider) using (Pen n = new Pen(Ui.Line)) g.DrawLine(n, 8, Height - 2, Width, Height - 2);
     } else {
       using (GraphicsPath p = Ui.Round(new RectangleF(0, 0, Width - 1, Height - 1), 10))
-      using (Brush b = new SolidBrush(Selected ? Ui.Active : Ui.Field)) g.FillPath(b, p);
-      if (Selected) using (Brush b = new SolidBrush(Ui.Mint)) g.FillRectangle(b, 0, 10, 3, Height - 20);
-      TextRenderer.DrawText(g, Text, Font, new Rectangle(7, 0, Width - 9, Height), Selected ? Ui.Ink : Ui.Mist,
+      using (Brush b = new SolidBrush(Selected ? Ui.Active : Ui.NavIdle)) g.FillPath(b, p);
+      if (Selected) {
+        using (GraphicsPath bar = Ui.Round(new RectangleF(0, 10, 3.5f, Height - 20), 2))
+        using (Brush b = new SolidBrush(Ui.Mint)) g.FillPath(b, bar);
+      }
+      TextRenderer.DrawText(g, Text, Font, new Rectangle(9, 0, Width - 11, Height), Selected ? Ui.Ink : Ui.Mist,
         TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
     }
     if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -4, -4));
@@ -179,7 +202,7 @@ class Mic : Button {
 }
 
 class App : Form {
-  const string Version = "1.4.0";
+  const string Version = "1.5.0";
   const string Repo = "goodfour32-jpg/ata-asistan";
   const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -360,7 +383,7 @@ class App : Form {
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   StringBuilder cmd;
   string undoOld, undoNew;
-  bool excluded;
+  bool excluded, allSelected;
   void SendText(int back, string text) {
     List<INPUT> l = new List<INPUT>();
     for (int i = 0; i < back; i++) Add(l, 8, 0);
@@ -379,7 +402,7 @@ class App : Form {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int id);
   const string DefaultExcluded = "keepass,keepassxc,bitwarden,1password,windowsterminal,cmd,powershell,code,devenv,mstsc";
   IntPtr window;
-  void Reset() { raw.Length = 0; skip = false; cmd = null; undoOld = null; word.Length = 0; line.Length = 0; start = false; ended = false; }
+  void Reset() { raw.Length = 0; skip = false; cmd = null; undoOld = null; word.Length = 0; line.Length = 0; start = false; ended = false; allSelected = false; }
   static bool Down(int k) { return (GetAsyncKeyState(k) & 0x8000) != 0; }
   static void Add(List<INPUT> list, ushort vk, ushort ch) {
     for (int up = 0; up < 2; up++) {
@@ -423,15 +446,18 @@ class App : Form {
     if (excluded) return false;
     if (ContainsFocus) return false;
     bool altGr = Down(0xA5);
+    if (Down(0x11) && vk == 0x41) { Reset(); allSelected = true; return false; }
     if (Down(0x5B) || (!altGr && (Down(0x11) || Down(0x12)))) { Reset(); return false; }
     string uo = undoOld, un = undoNew; undoOld = null;
+    if (allSelected && (vk == 8 || vk == 0x2E)) { Reset(); start = true; return false; }
+    if (vk == 0x2E) { Reset(); start = true; return false; }
     if (skip && vk == 8) return false;
     if (skip && vk == 13) { Reset(); start = true; return false; }
     if (vk == 8 && uo != null) { SendText(un.Length, uo); line.Length = 0; word.Length = 0; raw.Length = 0; return true; }
     if (vk == 8 && raw.Length > 0) raw.Length--;
     if (vk == 8 && cmd != null) { if (cmd.Length > 0) cmd.Length--; else cmd = null; return false; }
     if (vk == 8) {
-      if (line.Length == 0) { Reset(); return false; }
+      if (line.Length == 0) { Reset(); start = true; return false; }
       line.Length--;
       if (word.Length > 0) word.Length--;
       else { string left = line.ToString().TrimEnd(); start = left == "" || ".!?".IndexOf(left[left.Length-1]) >= 0; }
@@ -463,6 +489,7 @@ class App : Form {
     StringBuilder buf = new StringBuilder(8);
     if (ToUnicodeEx(vk, sc, state, buf, 8, 4, GetKeyboardLayout(GetWindowThreadProcessId(now, IntPtr.Zero))) != 1) { Reset(); return false; }
     char c = buf[0];
+    if (allSelected) { Reset(); start = true; }
     if (c == '#') { Reset(); skip = true; return false; }
     if (skip) { if (c == ' ') Reset(); return false; }
     if (cmd != null) {
@@ -475,9 +502,14 @@ class App : Form {
     }
     if (On("kisa")) {
       string msg;
-      if (c == ' ' && raw.Length > 0 && quick.TryGetValue(raw.ToString().ToLower(tr), out msg)) { Expand(raw.Length, msg); return true; }
-      if (char.IsDigit(c) && raw.Length > 0) { raw.Append(c); line.Append(c); word.Length = 0; return false; }
-      if (char.IsLetterOrDigit(c)) raw.Append(c); else raw.Length = 0;
+      if (char.IsLetterOrDigit(c)) {
+        raw.Append(c);
+        if (quick.TryGetValue(raw.ToString().ToLower(tr), out msg)) { Expand(raw.Length - 1, msg); return true; }
+        if (char.IsDigit(c)) { line.Append(c); word.Length = 0; return false; }
+      } else {
+        if (c == ' ' && raw.Length > 0 && quick.TryGetValue(raw.ToString().ToLower(tr), out msg)) { Expand(raw.Length, msg); return true; }
+        raw.Length = 0;
+      }
     }
     if (On("kisa") && word.Length == 0 && c.ToString() == Get("isaret", ">") && (line.Length == 0 || line[line.Length-1] == ' ')) { cmd = new StringBuilder(); return false; }
     if (char.IsLetter(c)) {
@@ -724,8 +756,8 @@ class App : Form {
     textHint.ForeColor = Ui.Mist; textHint.BackColor = Ui.Field; textHint.Click += delegate { text.Focus(); };
     text.TextChanged += delegate { textHint.Visible = text.Text == ""; };
 
-    Caption(p, "Kısayollar (virgülle). Kısayolu yazıp boşluğa bas", 308);
-    TextBox keys = new TextBox(); Ui.Placeholder(keys, "Örn: slm, merhaba");
+    Caption(p, "Kısayollar (aText: yazınca anında açılır, virgülle ayır)", 308);
+    TextBox keys = new TextBox(); Ui.Placeholder(keys, "Örn: çekimişlemde, slm");
     Ui.Frame(p, keys, 204, 328, 396, 28, 6);
 
     Action<string[]> show = m => {
@@ -774,11 +806,91 @@ class App : Form {
     show(null); fill();
   }
 
+  void WordPage(Panel p) {
+    string wordFile = Path.Combine(dir, "kelimeler.txt");
+    List<string[]> items = new List<string[]>();
+    List<string[]> shown = new List<string[]>();
+    string[] cur = null;
+    if (File.Exists(wordFile)) {
+      foreach (string rawLine in File.ReadAllLines(wordFile, Encoding.UTF8)) {
+        string[] kv = rawLine.Trim().Split(new char[] {'='}, 2);
+        if (kv.Length == 2 && kv[0].Trim() != "" && kv[1].Trim() != "") items.Add(new string[] { kv[0].Trim(), kv[1].Trim() });
+      }
+    }
+    Action save = () => {
+      List<string> lines = new List<string>();
+      foreach (string[] kv in items) lines.Add(kv[0] + "=" + kv[1]);
+      File.WriteAllLines(wordFile, lines.ToArray(), Encoding.UTF8);
+      ReloadWords();
+    };
+    TextBox q = new TextBox(); Ui.Placeholder(q, "Kelime ara...");
+    Ui.Frame(p, q, 14, 4, 240, 28, 6);
+    Label countLbl = Put<Label>(p, "", 14, 34, 240, 16); countLbl.ForeColor = Ui.Mist; countLbl.Font = Ui.F(8.5f, FontStyle.Regular);
+    ListBox list = new ListBox { IntegralHeight = false };
+    Panel listBox = Ui.Frame(p, list, 14, 52, 240, 314, 4);
+    Label emptyLbl = Put<Label>(listBox, "", 10, 110, 220, 70); emptyLbl.ForeColor = Ui.Mist; emptyLbl.BackColor = Ui.Field;
+    emptyLbl.TextAlign = ContentAlignment.MiddleCenter; emptyLbl.Font = Ui.F(9, FontStyle.Regular);
+
+    Label l1 = Put<Label>(p, "Yanlış yazım", 272, 20, 340, 18); l1.ForeColor = Ui.Mist;
+    TextBox wrong = new TextBox(); Ui.Placeholder(wrong, "Örn: herkez, yalnış");
+    Ui.Frame(p, wrong, 272, 42, 340, 30, 6);
+
+    Label l2 = Put<Label>(p, "Doğru yazım", 272, 90, 340, 18); l2.ForeColor = Ui.Mist;
+    TextBox right = new TextBox(); Ui.Placeholder(right, "Örn: herkes, yanlış");
+    Ui.Frame(p, right, 272, 112, 340, 30, 6);
+
+    Label info = Put<Label>(p, "Buraya eklediğin kelimeler yazarken anında düzeltilir.", 272, 156, 340, 36);
+    info.ForeColor = Ui.Mist; info.Font = Ui.F(9, FontStyle.Regular);
+
+    Action<string[]> show = kv => {
+      cur = kv;
+      wrong.Text = kv == null ? "" : kv[0];
+      right.Text = kv == null ? "" : kv[1];
+    };
+    Action fill = () => {
+      list.Items.Clear(); shown.Clear();
+      string term = q.Text.ToLower(tr);
+      foreach (string[] kv in items) {
+        if (kv[0].ToLower(tr).Contains(term) || kv[1].ToLower(tr).Contains(term)) {
+          shown.Add(kv);
+          list.Items.Add(kv[0] + "  →  " + kv[1]);
+        }
+      }
+      countLbl.Text = shown.Count + " kelime";
+      emptyLbl.Visible = shown.Count == 0;
+      emptyLbl.Text = items.Count == 0 ? "Henüz özel kelime yok.\nSağdan ekleyebilirsin." : "Eşleşen kelime bulunamadı.";
+      if (emptyLbl.Visible) emptyLbl.BringToFront();
+    };
+    q.TextChanged += delegate { fill(); };
+    list.SelectedIndexChanged += delegate { if (list.SelectedIndex >= 0) show(shown[list.SelectedIndex]); };
+    Button_(p, "Yeni", 14, () => { list.ClearSelected(); show(null); wrong.Focus(); }).SetBounds(14, 374, 240, 34);
+    Button_(p, "Ekle / Güncelle", 10, () => {
+      string w = wrong.Text.Trim(), r = right.Text.Trim();
+      if (w == "" || r == "") { Say("Yanlış ve doğru kelimeyi yazın."); return; }
+      string[] kv = { w, r };
+      int idx = items.IndexOf(cur);
+      if (idx >= 0) items[idx] = kv;
+      else {
+        int dup = items.FindIndex(x => x[0].ToLower(tr) == w.ToLower(tr));
+        if (dup >= 0) items[dup] = kv; else items.Add(kv);
+      }
+      cur = kv; save(); fill();
+      int si = shown.IndexOf(cur); if (si >= 0) list.SelectedIndex = si;
+      Say("Kaydedildi.");
+    }).SetBounds(272, 204, 172, 36);
+    Flat del = Button_(p, "Sil", 456, () => {
+      if (cur == null) return;
+      items.Remove(cur); save(); show(null); fill(); Say("Silindi.");
+    });
+    del.Danger = true; del.SetBounds(456, 204, 156, 36);
+    show(null); fill();
+  }
+
   App() {
-    Text = "Ata Asistan " + Version; ClientSize = new Size(720, 510); Icon = MakeIcon(Color.RoyalBlue); Font = new Font("Segoe UI", 10);
+    Text = "Ata Asistan " + Version; ClientSize = new Size(780, 550); Icon = MakeIcon(Color.RoyalBlue); Font = Ui.F(10, FontStyle.Regular);
     StartPosition = FormStartPosition.CenterScreen; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; BackColor = Ui.Paper; ForeColor = Ui.Ink;
-    Panel host = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Paper }, side = new Panel { Dock = DockStyle.Left, Width = 104, BackColor = Ui.Side };
-    Label title = new Label { Dock = DockStyle.Top, Height = 90, Padding = new Padding(14, 8, 0, 0), Font = new Font("Segoe UI Semibold", 21) };
+    Panel host = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Paper }, side = new Panel { Dock = DockStyle.Left, Width = 112, BackColor = Ui.Side };
+    Label title = new Label { Dock = DockStyle.Top, Height = 90, Padding = new Padding(14, 8, 0, 0), Font = Ui.F(21, FontStyle.Bold) };
     Controls.Add(host); Controls.Add(title); Controls.Add(side);
     string[] names = { "Ana sayfa", "Hazır mesajlar", "Kısaltmalarım", "Kendi kelimelerim", "Ayarlar" };
     string[] shorts = { "Ana sayfa", "Hazır\nmesajlar", "Kısaltma", "Kelimeler", "Ayarlar" };
@@ -786,7 +898,7 @@ class App : Form {
     title.Paint += (s, e) => {
       if (pages[0] != null && pages[0].Visible) TextRenderer.DrawText(e.Graphics, "Bugün " + Today() + " düzeltme yaptın", Font, new Point(16, 58), Ui.Mist);
     };
-    side.Paint += (s, e) => Ui.Logo(e.Graphics, 18, 8, 64, false);
+    side.Paint += (s, e) => Ui.Logo(e.Graphics, 22, 10, 68, false);
     Action<int> go = n => {
       for (int i = 0; i < pages.Length; i++) { pages[i].Visible = i == n; nav[i].Selected = i == n; nav[i].Invalidate(); }
       title.Text = n == 0 ? Greeting() : names[n]; title.Invalidate();
@@ -794,27 +906,27 @@ class App : Form {
     for (int i = 0; i < names.Length; i++) {
       int n = i;
       pages[i] = new Panel { Dock = DockStyle.Fill }; host.Controls.Add(pages[i]);
-      nav[i] = Put<Tile>(side, shorts[i], 0, 88 + i * 62, 96, 54); nav[i].AccessibleName = names[i];
+      nav[i] = Put<Tile>(side, shorts[i], 6, 94 + i * 62, 100, 54); nav[i].AccessibleName = names[i];
       nav[i].Click += delegate { go(n); };
     }
     go(0);
     VisibleChanged += delegate { title.Invalidate(); };
     Panel p1 = pages[0], p2 = pages[1], p5 = pages[2], p3 = pages[3], p4 = pages[4];
 
-    Panel card = Put<Panel>(p1, "", 14, 0, 364, 406); card.BackColor = Ui.Card; card.Tag = "card"; Ui.Shape(card, 16);
-    Panel field = Put<Panel>(card, "", 16, 16, 332, 308); field.BackColor = Ui.Field; field.Tag = "field"; Ui.Shape(field, 12);
-    input = Put<TextBox>(field, "", 14, 14, 304, 236); input.Multiline = true; input.Height = 236; input.MaxLength = 0;
+    Panel card = Put<Panel>(p1, "", 14, 0, 396, 434); card.BackColor = Ui.Card; card.Tag = "card"; Ui.Shape(card, 16);
+    Panel field = Put<Panel>(card, "", 16, 16, 364, 336); field.BackColor = Ui.Field; field.Tag = "field"; Ui.Shape(field, 12);
+    input = Put<TextBox>(field, "", 14, 14, 336, 260); input.Multiline = true; input.Height = 260; input.MaxLength = 0;
     Label hint = Put<Label>(field, "Metnini yaz veya yapıştır", 16, 14, 260, 24); hint.ForeColor = Ui.Mist; hint.BackColor = Ui.Field; hint.BringToFront();
     hint.Click += delegate { input.Focus(); };
     input.TextChanged += delegate { hint.Visible = input.Text == ""; };
-    Mic mic = Put<Mic>(field, "", 276, 256, 44, 44); mic.AccessibleName = "Sesle yaz";
+    Mic mic = Put<Mic>(field, "", 308, 282, 44, 44); mic.AccessibleName = "Sesle yaz";
     mic.Click += delegate { Dictate(); };
-    Button_(card, "Düzelt", 10, () => input.Text = Fix(input.Text)).SetBounds(16, 340, 224, 48);
-    Button_(card, "Kopyala", 128, () => CopyText(input.Text)).SetBounds(248, 340, 100, 48);
+    Button_(card, "Düzelt", 10, () => input.Text = Fix(input.Text)).SetBounds(16, 368, 248, 48);
+    Button_(card, "Kopyala", 128, () => CopyText(input.Text)).SetBounds(274, 368, 106, 48);
     string[] notes = { "Sık kullandıkların", ">selam, >bekle", "Sözlüğünü büyüt" };
     for (int i = 1; i <= 3; i++) {
       int n = i;
-      Tile t = Put<Tile>(p1, names[i], 394, (i - 1) * 134, 222, 122); t.Wide = true; t.Divider = i < 3; t.Note = notes[i - 1];
+      Tile t = Put<Tile>(p1, names[i], 428, (i - 1) * 144, 224, 130); t.Wide = true; t.Divider = i < 3; t.Note = notes[i - 1];
       t.Click += delegate { go(n); };
     }
 
@@ -829,15 +941,11 @@ class App : Form {
     Button_(p5, "Kaydet", 10, () => { File.WriteAllText(cutFile, ct.Text, Encoding.UTF8); LoadCuts(); Say("Kaydedildi."); });
 
     MessagePage(p2);
-
-    string wordFile = Path.Combine(dir, "kelimeler.txt");
-    TextBox own = Box(p3, 10, 310);
-    if (File.Exists(wordFile)) own.Text = File.ReadAllText(wordFile, Encoding.UTF8);
-    Button_(p3, "Kaydet", 10, () => { File.WriteAllText(wordFile, own.Text, Encoding.UTF8); ReloadWords(); Say("Kaydedildi."); });
+    WordPage(p3);
 
     p4.AutoScroll = true;
     List<Label> heads = new List<Label>();
-    Action<string, int> head = (t, y) => { Label h2 = Put<Label>(p4, t, 16, y, 300, 26); h2.Font = new Font("Segoe UI Semibold", 12); h2.ForeColor = Ui.Mint; heads.Add(h2); };
+    Action<string, int> head = (t, y) => { Label h2 = Put<Label>(p4, t, 16, y, 300, 26); h2.Font = Ui.F(12, FontStyle.Bold); h2.ForeColor = Ui.Mint; heads.Add(h2); };
     head("Yazım", 4); head("Kısayollar", 184); head("Genel", 300);
     live = Option(p4, "Yazarken anlık düzeltme", "anlik", 32);
     caps = Option(p4, "Cümle başı büyük harf", "buyuk", 60);
