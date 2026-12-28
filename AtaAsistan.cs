@@ -202,7 +202,7 @@ class Mic : Button {
 }
 
 class App : Form {
-  const string Version = "1.5.0";
+  const string Version = "1.6.0";
   const string Repo = "goodfour32-jpg/ata-asistan";
   const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -234,10 +234,12 @@ class App : Form {
       if (p.Length == 2 && p[0].Trim() != "" && p[1].Trim() != "") words[p[0].Trim().ToLower(tr)] = p[1].Trim();
     }
   }
+  const string Extra = "farketmez=fark etmez\nfarkettim=fark ettim\nherbir=her bir\nbirsürü=bir sürü\nartarda=art arda\nbikaç=birkaç\nayrıyetten=ayrıca\ninşaallah=inşallah\ndeyil=değil\ndegil=değil\nicin=için\ncok=çok\nsey=şey\nguncel=güncel\nhesabiniza=hesabınıza\nuyeliginiz=üyeliğiniz\nyatirdiginiz=yatırdığınız\ncekim=çekim\nyapildi=yapıldı\nodeme=ödeme\nislem=işlem";
   static void ReloadWords() {
     words.Clear();
     Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("kelimeler.txt");
     if (s != null) using (StreamReader r = new StreamReader(s, Encoding.UTF8)) LoadWords(r.ReadToEnd());
+    LoadWords(Extra);
     string shared = Path.Combine(dir, "ortak-kelimeler.txt");
     if (On("ortak") && File.Exists(shared)) LoadWords(File.ReadAllText(shared, Encoding.UTF8));
     string own = Path.Combine(dir, "kelimeler.txt");
@@ -411,6 +413,16 @@ class App : Form {
       list.Add(i);
     }
   }
+  static string Trigger(string typed, IDictionary<string,string> keys) {
+    if (keys.ContainsKey(typed)) return typed;
+    Match m = Regex.Match(typed, "[\\p{L}\\d]+$");
+    return m.Success && keys.ContainsKey(m.Value) ? m.Value : null;
+  }
+  void Preview() {
+    string full = line.ToString().TrimEnd();
+    string mark = full == "" ? "" : EndMark(full);
+    if (mark != "") Say("Enter ile: " + (full.Length > 70 ? "…" + full.Substring(full.Length - 70) : full) + mark);
+  }
   bool Replace(string suffix, bool enter) {
     if (word.Length == 0) return false;
     string old = word.ToString(), neu = FixWord(old);
@@ -502,12 +514,14 @@ class App : Form {
     }
     if (On("kisa")) {
       string msg;
-      if (char.IsLetterOrDigit(c)) {
+      if (c != ' ') {
         raw.Append(c);
-        if (quick.TryGetValue(raw.ToString().ToLower(tr), out msg)) { Expand(raw.Length - 1, msg); return true; }
+        string key = Trigger(raw.ToString().ToLower(tr), quick);
+        if (key != null) { msg = quick[key]; Expand(key.Length - 1, msg); return true; }
         if (char.IsDigit(c)) { line.Append(c); word.Length = 0; return false; }
       } else {
-        if (c == ' ' && raw.Length > 0 && quick.TryGetValue(raw.ToString().ToLower(tr), out msg)) { Expand(raw.Length, msg); return true; }
+        string key = raw.Length > 0 ? Trigger(raw.ToString().ToLower(tr), quick) : null;
+        if (key != null) { Expand(key.Length, quick[key]); return true; }
         raw.Length = 0;
       }
     }
@@ -521,7 +535,10 @@ class App : Form {
       }
       word.Append(c); line.Append(c); ended = false; return big;
     }
-    if (" .,!?;:".IndexOf(c) < 0) { Reset(); return false; }
+    if (" .,!?;:".IndexOf(c) < 0) {
+      string keep = c == ' ' || char.IsDigit(c) ? "" : raw.ToString();
+      Reset(); raw.Append(keep); return false;
+    }
     bool had = word.Length > 0, done = Replace(c.ToString(), false);
     bool shortened = c == '.' && Regex.IsMatch(word.ToString().ToLower(tr), "^(vb|vs|örn|bkz|dr|sn|no)$");
     line.Append(c);
@@ -530,6 +547,7 @@ class App : Form {
     if (".!?".IndexOf(c) >= 0) ended = !shortened;
     else if (c == ' ') { if (ended) start = true; }
     else ended = false;
+    if (c == ' ' && punct.Checked && On("onizle")) BeginInvoke((Action)Preview);
     return done;
   }
 
@@ -967,9 +985,10 @@ class App : Form {
     };
     Option(p4, "Kapalıyken gri simge", "gosterge", 356);
     Option(p4, "Açılış ekranı", "acilis", 384);
+    Option(p4, "Yazarken ön izleme", "onizle", 446);
     Option(p4, "Ortak kelime ve kısaltmaları al (açılışta)", "ortak", 412).CheckedChanged += delegate { ReloadWords(); LoadCuts(); SyncShared(); };
-    Put<Label>(p4, "Renk teması:", 16, 446, 140, 24);
-    ComboBox themeBox = Put<ComboBox>(p4, "", 196, 443, 180, 28); themeBox.DropDownStyle = ComboBoxStyle.DropDownList;
+    Put<Label>(p4, "Renk teması:", 16, 478, 140, 24);
+    ComboBox themeBox = Put<ComboBox>(p4, "", 196, 475, 180, 28); themeBox.DropDownStyle = ComboBoxStyle.DropDownList;
     string[] themeKeys = { "okyanus", "mor", "zumrut", "gunduz" };
     themeBox.Items.AddRange(new object[] { "Okyanus (Varsayılan)", "Mor Gece", "Zümrüt", "Gündüz (Açık)" });
     int ti = Array.IndexOf(themeKeys, Get("tema", "okyanus"));
@@ -982,8 +1001,8 @@ class App : Form {
       foreach (Label h2 in heads) h2.ForeColor = Ui.Mint;
       Ui.Dark(host); Refresh();
     };
-    Put<Flat>(p4, "Güncellemeleri denetle", 16, 484, 220, 34).Click += delegate { CheckUpdate(true); };
-    Label stats = Put<Label>(p4, "", 16, 526, 460, 66);
+    Put<Flat>(p4, "Güncellemeleri denetle", 16, 516, 220, 34).Click += delegate { CheckUpdate(true); };
+    Label stats = Put<Label>(p4, "", 16, 558, 460, 66);
     VisibleChanged += delegate { stats.Text = "Bugün " + Today() + " düzeltme yaptım\nSürüm " + Version + "\nDesigned by atakajmer"; };
 
     Ui.Dark(host);
